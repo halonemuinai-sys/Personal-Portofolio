@@ -484,6 +484,8 @@ export default function ProjectFilter() {
                 {/* Floating Circle Arrow Button (Top-Right) */}
                 <button
                   onClick={() => setSelectedProject(proj)}
+                  data-umami-event="project-view-detail"
+                  data-umami-event-project={proj.title}
                   className="absolute top-3 right-3 w-8 h-8 rounded-full bg-white/95 border border-slate-200 flex items-center justify-center text-slate-800 hover:text-amber-700 hover:scale-105 transition-all cursor-pointer shadow-sm no-print"
                 >
                   <span className="text-sm font-bold">↗</span>
@@ -524,6 +526,8 @@ export default function ProjectFilter() {
                   </div>
                   <button
                     onClick={() => setSelectedProject(proj)}
+                    data-umami-event="project-view-detail"
+                    data-umami-event-project={proj.title}
                     className="inline-flex items-center gap-1 text-4xs font-semibold text-emerald-700 hover:text-emerald-900 transition-colors cursor-pointer w-fit no-print"
                   >
                     Lihat Detail

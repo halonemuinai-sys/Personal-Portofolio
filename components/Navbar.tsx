@@ -60,6 +60,7 @@ export default function Navbar() {
         <div className="flex items-center gap-3">
           <button
             onClick={handlePrint}
+            data-umami-event="download-cv-navbar"
             className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#023c26] text-white hover:bg-emerald-950 transition-all cursor-pointer font-outfit"
           >
             <Download size={15} />

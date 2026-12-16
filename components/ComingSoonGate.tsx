@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   AlertCircle,
 } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 
 interface ComingSoonGateProps {
   nextPath: string;
@@ -47,12 +48,14 @@ export default function ComingSoonGate({ nextPath }: ComingSoonGateProps) {
       const data = await res.json();
 
       if (!res.ok || !data.ok) {
+        trackEvent("portfolio-unlock-failed");
         setError(data?.error || "Incorrect password. Please try again.");
         setShakeKey((k) => k + 1);
         setLoading(false);
         return;
       }
 
+      trackEvent("portfolio-unlock-success");
       router.replace(nextPath);
       router.refresh();
     } catch {
@@ -160,6 +163,7 @@ export default function ComingSoonGate({ nextPath }: ComingSoonGateProps) {
             <div className="flex flex-wrap items-center gap-x-7 gap-y-3 pt-1">
               <a
                 href="mailto:csv.ares@gmail.com"
+                data-umami-event="coming-soon-email"
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#2c332e] hover:text-[#1f4d32] transition-colors"
               >
                 <Mail size={16} strokeWidth={1.75} className="text-[#204c31]" />
@@ -170,6 +174,7 @@ export default function ComingSoonGate({ nextPath }: ComingSoonGateProps) {
                 href="https://wa.me/6285155140987"
                 target="_blank"
                 rel="noopener noreferrer"
+                data-umami-event="coming-soon-whatsapp"
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#2c332e] hover:text-[#1f4d32] transition-colors"
               >
                 <MessageCircle
@@ -184,6 +189,7 @@ export default function ComingSoonGate({ nextPath }: ComingSoonGateProps) {
                 href="https://www.linkedin.com/in/aris-setiyono-68037016a/"
                 target="_blank"
                 rel="noopener noreferrer"
+                data-umami-event="coming-soon-linkedin"
                 className="inline-flex items-center gap-2 text-sm font-medium text-[#2c332e] hover:text-[#1f4d32] transition-colors"
               >
                 <span className="w-[17px] h-[17px] rounded-[3px] border border-[#204c31] text-[#204c31] text-[10px] font-bold flex items-center justify-center leading-none">

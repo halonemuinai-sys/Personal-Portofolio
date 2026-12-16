@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,6 +17,13 @@ export default function RootLayout({
     <html lang="en">
       <body className="antialiased">
         {children}
+        <Script
+          defer
+          src="https://analytics.arissetiyono.com/script.js"
+          data-website-id="62654f25-5fde-4e4a-972b-61e15bc355ab"
+          data-domains="arissetiyono.com,www.arissetiyono.com"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );

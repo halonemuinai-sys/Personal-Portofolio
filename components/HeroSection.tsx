@@ -36,6 +36,7 @@ export default function HeroSection() {
           <div className="flex flex-wrap items-center gap-6 mt-2">
             <a
               href="#contact"
+              data-umami-event="hero-contact-cta"
               className="inline-flex items-center gap-2 px-6 py-3.5 rounded-lg text-sm font-semibold bg-[#023c26] text-white hover:bg-emerald-950 transition-all shadow-md cursor-pointer no-print"
             >
               <Send size={16} />
@@ -48,7 +49,7 @@ export default function HeroSection() {
             <div className="flex flex-col gap-2.5 text-sm font-medium">
               <div className="flex items-center gap-2">
                 <Mail size={15} className="text-emerald-700" />
-                <a href="mailto:csv.ares@gmail.com" className="text-slate-700 hover:text-slate-900 transition-colors">csv.ares@gmail.com</a>
+                <a href="mailto:csv.ares@gmail.com" data-umami-event="hero-email" className="text-slate-700 hover:text-slate-900 transition-colors">csv.ares@gmail.com</a>
               </div>
               <div className="flex items-center gap-2">
                 <Phone size={15} className="text-emerald-700" />

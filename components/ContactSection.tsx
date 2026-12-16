@@ -137,6 +137,7 @@ export default function ContactSection() {
                 <p className="text-5xs font-bold text-slate-500 uppercase tracking-widest">Resume (PDF)</p>
                 <button
                   onClick={handlePrint}
+                  data-umami-event="download-cv-contact"
                   className="text-sm text-emerald-700 hover:text-emerald-900 transition-colors font-semibold inline-flex items-center gap-1 cursor-pointer no-print"
                 >
                   Download My Resume
@@ -222,7 +223,7 @@ export default function ContactSection() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full">
-          <a href="https://www.linkedin.com/in/aris-setiyono-68037016a/" target="_blank" rel="noopener noreferrer" className="glass-card flex items-center gap-3 !p-4 no-print">
+          <a href="https://www.linkedin.com/in/aris-setiyono-68037016a/" target="_blank" rel="noopener noreferrer" data-umami-event="contact-linkedin" className="glass-card flex items-center gap-3 !p-4 no-print">
             <div className="w-9 h-9 shrink-0 rounded-lg bg-[#0A66C2] text-white flex items-center justify-center font-bold text-xs">
               in
             </div>
@@ -232,7 +233,7 @@ export default function ContactSection() {
             </div>
           </a>
 
-          <a href="#" className="glass-card flex items-center gap-3 !p-4 no-print">
+          <a href="#" data-umami-event="contact-github" className="glass-card flex items-center gap-3 !p-4 no-print">
             <div className="w-9 h-9 shrink-0 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-4xs">
               GH
             </div>
@@ -242,7 +243,7 @@ export default function ContactSection() {
             </div>
           </a>
 
-          <a href="mailto:csv.ares@gmail.com" className="glass-card flex items-center gap-3 !p-4 no-print">
+          <a href="mailto:csv.ares@gmail.com" data-umami-event="contact-email" className="glass-card flex items-center gap-3 !p-4 no-print">
             <div className="w-9 h-9 shrink-0 rounded-lg bg-emerald-700 text-white flex items-center justify-center">
               <Mail size={16} />
             </div>
@@ -252,7 +253,7 @@ export default function ContactSection() {
             </div>
           </a>
 
-          <a href="https://wa.me/6285155140987" target="_blank" rel="noopener noreferrer" className="glass-card flex items-center gap-3 !p-4 no-print">
+          <a href="https://wa.me/6285155140987" target="_blank" rel="noopener noreferrer" data-umami-event="contact-whatsapp" className="glass-card flex items-center gap-3 !p-4 no-print">
             <div className="w-9 h-9 shrink-0 rounded-lg bg-emerald-500 text-white flex items-center justify-center">
               <MessageCircle size={16} />
             </div>

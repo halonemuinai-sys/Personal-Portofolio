@@ -19,6 +19,8 @@ services:
       NODE_OPTIONS: --max-old-space-size=192
       COMING_SOON_ENABLED: ${COMING_SOON_ENABLED:-true}
       PORTFOLIO_PASSWORD: ${PORTFOLIO_PASSWORD:?}
+      ADMIN_LOG_PASSWORD: ${ADMIN_LOG_PASSWORD:-}
+      DATABASE_URL: ${DATABASE_URL:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/coming-soon || exit 1"]
       interval: 30s

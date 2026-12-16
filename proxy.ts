@@ -10,6 +10,11 @@ import {
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
+  // Private admin access-log route enforces its own separate admin authentication
+  if (pathname === "/access-log" || pathname.startsWith("/access-log/")) {
+    return NextResponse.next();
+  }
+
   if (!isComingSoonEnabled()) {
     if (pathname === "/coming-soon") {
       return NextResponse.redirect(new URL("/", request.url));

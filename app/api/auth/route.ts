@@ -12,7 +12,7 @@ export async function POST(request: Request) {
 
     if (!password) {
       return NextResponse.json(
-        { ok: false, error: "Masukkan password terlebih dahulu." },
+        { ok: false, error: "Please enter your password." },
         { status: 400 }
       );
     }
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     const isValid = await verifyPortfolioPassword(password);
     if (!isValid) {
       return NextResponse.json(
-        { ok: false, error: "Password salah. Silakan coba lagi." },
+        { ok: false, error: "Incorrect password. Please try again." },
         { status: 401 }
       );
     }
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     return response;
   } catch {
     return NextResponse.json(
-      { ok: false, error: "Permintaan tidak valid." },
+      { ok: false, error: "Invalid request. Please try again." },
       { status: 400 }
     );
   }

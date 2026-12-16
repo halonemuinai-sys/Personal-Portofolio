@@ -31,11 +31,11 @@ export default function Footer() {
             type="button"
             onClick={handleLock}
             disabled={locking}
-            title="Kunci kembali ke halaman Coming Soon"
+            title="Lock portfolio and return to Coming Soon page"
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-100/20 text-emerald-100/80 hover:text-white hover:border-emerald-100/40 hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Lock size={12} />
-            <span>{locking ? "Mengunci..." : "Kunci"}</span>
+            <span>{locking ? "Locking..." : "Lock"}</span>
           </button>
         </div>
       </div>

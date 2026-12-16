@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.git
+.gitignore
+.env*
+.claude
+*.docx
+*.html
+README.md
+AGENTS.md
+CLAUDE.md

@@ -1,0 +1,46 @@
+name: aris-portfolio
+
+services:
+  web:
+    container_name: aris-portfolio-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 256m
+    expose:
+      - "3000"
+    networks:
+      - coolify
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      NODE_OPTIONS: --max-old-space-size=192
+      COMING_SOON_ENABLED: ${COMING_SOON_ENABLED:-true}
+      PORTFOLIO_PASSWORD: ${PORTFOLIO_PASSWORD:?}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/coming-soon || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.routers.aris-portfolio-http.rule: Host(`arissetiyono.com`) || Host(`www.arissetiyono.com`)
+      traefik.http.routers.aris-portfolio-http.entrypoints: http
+      traefik.http.routers.aris-portfolio-http.middlewares: aris-portfolio-https
+      traefik.http.routers.aris-portfolio-http.service: aris-portfolio
+      traefik.http.middlewares.aris-portfolio-https.redirectscheme.scheme: https
+      traefik.http.middlewares.aris-portfolio-https.redirectscheme.permanent: "true"
+      traefik.http.routers.aris-portfolio.rule: Host(`arissetiyono.com`) || Host(`www.arissetiyono.com`)
+      traefik.http.routers.aris-portfolio.entrypoints: https
+      traefik.http.routers.aris-portfolio.tls: "true"
+      traefik.http.routers.aris-portfolio.tls.certresolver: letsencrypt
+      traefik.http.routers.aris-portfolio.service: aris-portfolio
+      traefik.http.services.aris-portfolio.loadbalancer.server.port: "3000"
+
+networks:
+  coolify:
+    external: true

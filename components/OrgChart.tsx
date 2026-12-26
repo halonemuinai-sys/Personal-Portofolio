@@ -175,7 +175,7 @@ export default function OrgChart() {
                       <h4 id={"org-" + department.id}>{department.title}</h4>
                       <p>{department.subtitle}</p>
                     </div>
-                    <span className={styles.departmentCount}>{department.team.length + 1}</span>
+                    <span className={styles.departmentCount}>{department.headcount ?? department.team.length + 1}</span>
                   </motion.div>
                   <OrgNode person={department.lead} revealed={revealed} lead />
                   {department.team.length > 0 && <ul className={styles.reports} aria-label={"Tim di bawah " + department.lead.role}>

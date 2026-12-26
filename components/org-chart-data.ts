@@ -19,6 +19,7 @@ export interface OrgDepartment {
   subtitle: string;
   icon: LucideIcon;
   external?: boolean;
+  headcount?: number;
   lead: OrgPerson;
   team: OrgPerson[];
 }
@@ -58,9 +59,9 @@ export const organizations: Record<OrgId, Organization> = {
     brands: "NetSuite · WMS/OMS · Shopify · Snowflake · AWS",
     division: "Digital Operations & IT",
     rootRole: "Digital Operations Lead",
-    count: "3 internal · 1 vendor",
-    model: "Internal & Partner",
-    modelDescription: "Tim internal mengelola sistem dan operasional bisnis, didukung vendor untuk keamanan dan pengembangan.",
+    count: "3 internal · 4 tim agency (S16)",
+    model: "Internal & Agency Partner",
+    modelDescription: "Tim internal mengelola sistem dan operasional bisnis, didukung agency eksternal (4 personil) untuk keamanan dan pengembangan.",
     footer: "Business systems. E-commerce. IT support.",
     departments: [
       {
@@ -82,17 +83,18 @@ export const organizations: Record<OrgId, Organization> = {
       {
         id: "external-partner",
         title: "External Partner",
-        subtitle: "Mitra eksternal · Security & Development",
+        subtitle: "Agency eksternal · 4 personil",
         icon: ShieldCheck,
         external: true,
-        lead: { name: "Vendor S16", role: "Security & Development", icon: ShieldCheck, tags: ["Vendor eksternal"] },
+        headcount: 4,
+        lead: { name: "Agency S16", role: "Security & Development Agency (4 orang)", icon: ShieldCheck, tags: ["Agency eksternal", "4 personil"] },
         team: [],
       },
     ],
     stats: [
       { value: "3", label: "Personil Internal", detail: "Digital Operations & IT" },
-      { value: "1", label: "Vendor Eksternal", detail: "Security & Development" },
-      { value: "4", label: "Peran", detail: "3 internal dan 1 mitra eksternal" },
+      { value: "4", label: "Tim Agency (S16)", detail: "Security & Development" },
+      { value: "7", label: "Total Personil", detail: "3 internal dan 4 tim agency S16" },
     ],
   },
   mra: {

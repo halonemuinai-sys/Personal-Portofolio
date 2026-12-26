@@ -595,7 +595,7 @@ export default function ExperienceTimeline() {
                   <span>Governance: ITIL Intake · RBAC · Vendor SLA</span>
                 </div>
                 <span className="mt-1 text-4xs font-bold text-emerald-700 bg-white border border-emerald-200 px-2.5 py-1 rounded-full w-fit">
-                  Reporting to Director
+                  Reporting to COO
                 </span>
               </div>
             </div>

@@ -1,34 +1,87 @@
 "use client";
 
-import { useState, useEffect, useCallback, type FormEvent } from "react";
+import { useState, useEffect, useCallback, useMemo, type FormEvent } from "react";
 import {
-  Lock,
-  Eye,
-  EyeOff,
-  ArrowRight,
   RefreshCw,
   LogOut,
-  Globe,
-  MousePointerClick,
-  Clock,
-  ShieldCheck,
-  ShieldAlert,
-  Search,
   ExternalLink,
   Monitor,
   Smartphone,
   Tablet,
   Bot,
-  X,
+  Activity,
 } from "lucide-react";
+import { Alert } from "@/components/arc/alert/alert";
+import { Badge, type BadgeTone } from "@/components/arc/badge/badge";
+import { Button } from "@/components/arc/button/button";
+import { CopyButton } from "@/components/arc/copy-button/copy-button";
+import { Drawer, DrawerContent, useDrawerItem } from "@/components/arc/drawer/drawer";
+import { EmptyState } from "@/components/arc/empty-state/empty-state";
+import { MetricCard } from "@/components/arc/metric-card/metric-card";
+import { PasswordField } from "@/components/arc/password-field/password-field";
+import { SearchField } from "@/components/arc/search-field/search-field";
+import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
+import { Skeleton } from "@/components/arc/skeleton/skeleton";
+import {
+  SortableDataTable,
+  type DataColumn,
+} from "@/components/arc/sortable-data-table/sortable-data-table";
+import { ThemeSwitch, type Theme } from "@/components/arc/theme-switch/theme-switch";
 import type { AccessEventRecord, AccessLogSummary } from "@/lib/access-log";
+import styles from "./access-log.module.css";
 
 interface AccessLogDashboardProps {
   initialAuthenticated: boolean;
 }
 
+type TableRow = Record<string, unknown> & {
+  id: string;
+  createdAt: string;
+  timeLabel: string;
+  ip: string;
+  eventType: AccessEventRecord["eventType"];
+  eventName: string;
+  path: string;
+  target: string | null;
+  durationSec: number;
+  durationLabel: string;
+  device: string;
+  deviceLabel: string;
+  raw: AccessEventRecord;
+};
+
+const RANGE_OPTIONS = [
+  { value: "1", label: "24 hours" },
+  { value: "7", label: "7 days" },
+  { value: "30", label: "30 days" },
+  { value: "0", label: "All time" },
+];
+
+const TYPE_OPTIONS = [
+  { value: "all", label: "All" },
+  { value: "visit", label: "Visits" },
+  { value: "click", label: "Clicks" },
+  { value: "unlock", label: "Unlocks" },
+  { value: "duration", label: "Duration" },
+];
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Deterministic UTC+7 (WIB) formatting so server and client render identically. */
+function formatWib(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  const day = String(wib.getUTCDate()).padStart(2, "0");
+  const mon = MONTHS[wib.getUTCMonth()] ?? "";
+  const hh = String(wib.getUTCHours()).padStart(2, "0");
+  const mm = String(wib.getUTCMinutes()).padStart(2, "0");
+  const ss = String(wib.getUTCSeconds()).padStart(2, "0");
+  return `${day} ${mon}, ${hh}:${mm}:${ss}`;
+}
+
 function formatDuration(ms: number | null): string {
-  if (ms === null || ms <= 0) return "—";
+  if (ms === null || ms <= 0) return "0s";
   const totalSec = Math.round(ms / 1000);
   if (totalSec < 60) return `${totalSec}s`;
   const min = Math.floor(totalSec / 60);
@@ -39,54 +92,38 @@ function formatDuration(ms: number | null): string {
   return `${hr}h ${remMin}m`;
 }
 
-function formatWib(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString("id-ID", {
-      timeZone: "Asia/Jakarta",
-      day: "2-digit",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    });
-  } catch {
-    return iso;
+function badgeMeta(type: AccessEventRecord["eventType"]): { label: string; tone: BadgeTone } {
+  switch (type) {
+    case "visit":
+      return { label: "Visit", tone: "neutral" };
+    case "click":
+      return { label: "Click", tone: "info" };
+    case "duration":
+      return { label: "Duration", tone: "warning" };
+    case "unlock_success":
+      return { label: "Unlock ok", tone: "success" };
+    case "unlock_failed":
+      return { label: "Unlock failed", tone: "danger" };
+    case "lock":
+      return { label: "Locked", tone: "neutral" };
   }
 }
 
 function DeviceIcon({ device }: { device: string }) {
-  if (device === "Mobile") return <Smartphone size={13} className="text-slate-500" />;
-  if (device === "Tablet") return <Tablet size={13} className="text-slate-500" />;
-  if (device === "Bot/CLI") return <Bot size={13} className="text-amber-600" />;
-  return <Monitor size={13} className="text-slate-500" />;
-}
-
-function EventBadge({ type }: { type: AccessEventRecord["eventType"] }) {
-  const styles: Record<AccessEventRecord["eventType"], { label: string; cls: string }> = {
-    visit: { label: "VISIT", cls: "bg-slate-100 text-slate-700 border-slate-200" },
-    click: { label: "CLICK", cls: "bg-blue-50 text-blue-700 border-blue-200" },
-    duration: { label: "DURATION", cls: "bg-amber-50 text-amber-700 border-amber-200" },
-    unlock_success: { label: "UNLOCK OK", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-    unlock_failed: { label: "UNLOCK FAIL", cls: "bg-rose-50 text-rose-700 border-rose-200" },
-    lock: { label: "LOCKED", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-  };
-  const meta = styles[type] || { label: type, cls: "bg-slate-100 text-slate-700 border-slate-200" };
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider border ${meta.cls}`}>
-      {meta.label}
-    </span>
-  );
+  if (device === "Mobile") return <Smartphone size={14} strokeWidth={1.75} aria-hidden="true" />;
+  if (device === "Tablet") return <Tablet size={14} strokeWidth={1.75} aria-hidden="true" />;
+  if (device === "Bot/CLI") return <Bot size={14} strokeWidth={1.75} aria-hidden="true" />;
+  return <Monitor size={14} strokeWidth={1.75} aria-hidden="true" />;
 }
 
 export default function AccessLogDashboard({ initialAuthenticated }: AccessLogDashboardProps) {
+  const [theme, setTheme] = useState<Theme>("light");
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
 
-  const [days, setDays] = useState<number>(7);
+  const [range, setRange] = useState<string>("7");
   const [eventType, setEventType] = useState<string>("all");
   const [search, setSearch] = useState<string>("");
   const [debouncedSearch, setDebouncedSearch] = useState<string>("");
@@ -94,53 +131,94 @@ export default function AccessLogDashboard({ initialAuthenticated }: AccessLogDa
   const [events, setEvents] = useState<AccessEventRecord[]>([]);
   const [summary, setSummary] = useState<AccessLogSummary | null>(null);
   const [storage, setStorage] = useState<string>("postgresql");
-  const [loading, setLoading] = useState<boolean>(false);
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [loadError, setLoadError] = useState<string>("");
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const [selectedEvent, setSelectedEvent] = useState<AccessEventRecord | null>(null);
+  const drawerEvent = useDrawerItem(selectedEvent);
+
+  // Scope Arc neutral accent and light/dark theme to this route only, clean up on leave.
+  useEffect(() => {
+    const root = document.documentElement;
+    const saved = window.localStorage.getItem("arc_access_log_theme");
+    const initial: Theme = saved === "dark" ? "dark" : "light";
+    setTheme(initial);
+    root.setAttribute("data-accent", "neutral");
+    root.setAttribute("data-theme", initial);
+
+    return () => {
+      root.removeAttribute("data-accent");
+      root.removeAttribute("data-theme");
+    };
+  }, []);
+
+  const handleThemeChange = (next: Theme) => {
+    setTheme(next);
+    document.documentElement.setAttribute("data-theme", next);
+    try {
+      window.localStorage.setItem("arc_access_log_theme", next);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebouncedSearch(search), 220);
+    return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchLogs = useCallback(async () => {
-    if (!authenticated) return;
-    setLoading(true);
-    setLoadError("");
-    try {
-      const params = new URLSearchParams({
-        days: String(days),
-        type: eventType,
-        q: debouncedSearch,
-        limit: "250",
-      });
-      const res = await fetch(`/api/access-log?${params.toString()}`, { cache: "no-store" });
-      if (res.status === 401) {
-        setAuthenticated(false);
-        return;
+  const fetchLogs = useCallback(
+    async (manual = false) => {
+      if (!authenticated) return;
+      if (manual) setRefreshing(true);
+      else if (status === "idle") setStatus("loading");
+      setLoadError("");
+
+      try {
+        const params = new URLSearchParams({
+          days: range,
+          type: eventType,
+          q: debouncedSearch,
+          limit: "250",
+        });
+        const res = await fetch(`/api/access-log?${params.toString()}`, { cache: "no-store" });
+        if (res.status === 401) {
+          setAuthenticated(false);
+          setStatus("idle");
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setLoadError(data?.error || "Logs could not load. Check the database connection and try again.");
+          setStatus("error");
+          return;
+        }
+        setEvents(data.events || []);
+        setSummary(data.summary || null);
+        setStorage(data.storage || "postgresql");
+        setStatus("ready");
+      } catch {
+        setLoadError("Could not reach the server. Check your connection and try again.");
+        setStatus("error");
+      } finally {
+        setRefreshing(false);
       }
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setLoadError(data?.error || "Failed to load access logs.");
-        return;
-      }
-      setEvents(data.events || []);
-      setSummary(data.summary || null);
-      setStorage(data.storage || "postgresql");
-    } catch {
-      setLoadError("Network error while fetching logs.");
-    } finally {
-      setLoading(false);
-    }
-  }, [authenticated, days, eventType, debouncedSearch]);
+    },
+    [authenticated, range, eventType, debouncedSearch, status]
+  );
 
   useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs]);
+    if (authenticated) {
+      fetchLogs(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authenticated, range, eventType, debouncedSearch]);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     if (!password.trim()) {
-      setAuthError("Please enter the admin password.");
+      setAuthError("Enter the admin password to continue.");
       return;
     }
     setAuthLoading(true);
@@ -153,241 +231,292 @@ export default function AccessLogDashboard({ initialAuthenticated }: AccessLogDa
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        setAuthError(data?.error || "Incorrect admin password.");
+        setAuthError(
+          data?.error || "Password did not match. Verify ADMIN_LOG_PASSWORD and try again."
+        );
         setAuthLoading(false);
         return;
       }
       setPassword("");
+      setStatus("loading");
       setAuthenticated(true);
       setAuthLoading(false);
     } catch {
-      setAuthError("Connection error.");
+      setAuthError("Could not reach the server. Check your connection and try again.");
       setAuthLoading(false);
     }
   };
 
-  const handleLogout = async () => {
+  const handleSignOut = async () => {
     await fetch("/api/access-log/auth", { method: "DELETE" });
     setAuthenticated(false);
     setEvents([]);
     setSummary(null);
+    setSelectedEvent(null);
+    setStatus("idle");
   };
+
+  const handleResetFilters = () => {
+    setRange("7");
+    setEventType("all");
+    setSearch("");
+  };
+
+  const tableRows: TableRow[] = useMemo(
+    () =>
+      events.map((ev) => ({
+        id: String(ev.id),
+        createdAt: ev.createdAt,
+        timeLabel: formatWib(ev.createdAt),
+        ip: ev.ip,
+        eventType: ev.eventType,
+        eventName: ev.eventName,
+        path: ev.path,
+        target: ev.target,
+        durationSec: ev.durationMs ? Math.round(ev.durationMs / 1000) : 0,
+        durationLabel: ev.durationMs ? formatDuration(ev.durationMs) : "0s",
+        device: ev.device,
+        deviceLabel: `${ev.browser}, ${ev.os}`,
+        raw: ev,
+      })),
+    [events]
+  );
+
+  const selectedIpEvents = useMemo(() => {
+    if (!drawerEvent) return [];
+    return events.filter((ev) => ev.ip === drawerEvent.ip).slice(0, 20);
+  }, [drawerEvent, events]);
+
+  const columns: DataColumn<TableRow>[] = useMemo(
+    () => [
+      {
+        key: "createdAt",
+        label: "Time (WIB)",
+        sortable: true,
+        width: 150,
+        render: (_val, row) => <span className={`${styles.mono} ${styles.cellMuted}`}>{row.timeLabel}</span>,
+      },
+      {
+        key: "ip",
+        label: "IP address",
+        sortable: true,
+        width: 150,
+        render: (_val, row) => (
+          <button
+            type="button"
+            className={`${styles.ipButton} ${styles.mono}`}
+            onClick={() => setSelectedEvent(row.raw)}
+            title="Inspect this IP"
+          >
+            {row.ip}
+          </button>
+        ),
+      },
+      {
+        key: "eventType",
+        label: "Status",
+        sortable: true,
+        width: 130,
+        render: (_val, row) => {
+          const meta = badgeMeta(row.eventType);
+          return (
+            <Badge tone={meta.tone} dot size="sm">
+              {meta.label}
+            </Badge>
+          );
+        },
+      },
+      {
+        key: "eventName",
+        label: "Action",
+        sortable: true,
+        render: (_val, row) => <span>{row.eventName}</span>,
+      },
+      {
+        key: "path",
+        label: "Page and target",
+        sortable: true,
+        render: (_val, row) => {
+          const full = row.target ? `${row.path} (${row.target})` : row.path;
+          return (
+            <span className={`${styles.cellPath} ${styles.cellMuted}`} title={full}>
+              {full}
+            </span>
+          );
+        },
+      },
+      {
+        key: "durationSec",
+        label: "Duration",
+        numeric: true,
+        sortable: true,
+        width: 100,
+        render: (_val, row) => (
+          <span className={styles.mono}>
+            {row.raw.durationMs ? row.durationLabel : "0s"}
+          </span>
+        ),
+      },
+      {
+        key: "deviceLabel",
+        label: "Device",
+        sortable: true,
+        render: (_val, row) => (
+          <span className={styles.deviceCell} title={row.raw.userAgent}>
+            <DeviceIcon device={row.device} />
+            <span>{row.deviceLabel}</span>
+          </span>
+        ),
+      },
+    ],
+    []
+  );
 
   if (!authenticated) {
     return (
-      <div className="min-h-screen bg-[#f9faf8] flex flex-col justify-between px-6 py-10">
-        <header className="max-w-[1100px] w-full mx-auto flex items-center justify-between">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logos/as-logo.png" alt="AS" className="h-7 w-auto object-contain" />
-          <span className="text-xs font-semibold tracking-[0.14em] uppercase text-slate-500">
-            Admin Access Log
+      <div className={styles.authWrap}>
+        <header className={styles.authHeader}>
+          <span className={styles.brandSurface}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logos/as-logo.png" alt="Aris Setiyono" className={styles.brandMark} />
           </span>
+          <ThemeSwitch theme={theme} onThemeChange={handleThemeChange} iconOnly label="Switch color theme" />
         </header>
 
-        <main className="flex-1 flex items-center justify-center py-12">
-          <div className="w-full max-w-md bg-white rounded-2xl border border-[#e6eae6] shadow-[0_24px_60px_-24px_rgba(18,34,24,0.14)] p-8 flex flex-col gap-6">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-[#edf3ee] text-[#1f4d32] flex items-center justify-center shrink-0">
-                <Lock size={20} />
-              </div>
-              <div>
-                <h1 className="font-outfit text-xl font-bold text-[#151b17]">
-                  Access &amp; IP Monitor
-                </h1>
-                <p className="text-sm text-[#5c645e] mt-1">
-                  Enter the private admin password to view visitor IPs, clicks, and session duration.
-                </p>
-              </div>
+        <main className={styles.authMain}>
+          <section className={styles.authCard} aria-labelledby="admin-login-heading">
+            <div className={styles.authHeading}>
+              <h1 id="admin-login-heading" className={styles.authTitle}>
+                Access log
+              </h1>
+              <p className={styles.subtitle}>
+                Sign in with the private admin password to inspect visitor IPs, clicks, and session duration.
+              </p>
             </div>
 
-            <form onSubmit={handleLogin} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <label
-                  htmlFor="admin-log-password"
-                  className="text-[11px] font-bold tracking-[0.12em] text-[#5c645e] uppercase"
-                >
-                  Admin Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="admin-log-password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      if (authError) setAuthError("");
-                    }}
-                    autoFocus
-                    placeholder="Enter admin password..."
-                    className="w-full bg-[#f7f8f7] border border-[#dfe3df] focus:border-[#204c31] focus:bg-white rounded-xl pl-4 pr-11 py-3 text-sm text-[#151b17] focus:outline-none focus:ring-2 focus:ring-[#204c31]/15"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </div>
+            {authError && <Alert tone="danger" title={authError} />}
 
-              {authError && (
-                <div className="text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 px-3.5 py-2.5 rounded-xl">
-                  {authError}
-                </div>
-              )}
-
-              <button
-                type="submit"
+            <form onSubmit={handleLogin} className={styles.authForm}>
+              <PasswordField
+                label="Admin password"
+                description="Separate from the portfolio guest password."
+                placeholder="Enter admin password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (authError) setAuthError("");
+                }}
+                autoFocus
+                autoComplete="current-password"
                 disabled={authLoading}
-                className="w-full bg-[#204c31] hover:bg-[#173a25] text-white font-semibold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <span>{authLoading ? "Verifying..." : "Open Access Log"}</span>
-                <ArrowRight size={16} />
-              </button>
+              />
+
+              <Button type="submit" loading={authLoading}>
+                Sign in
+              </Button>
             </form>
-          </div>
+          </section>
         </main>
 
-        <footer className="max-w-[1100px] w-full mx-auto text-center text-xs text-slate-400">
-          Private telemetry for arissetiyono.com
+        <footer className={styles.authFooter}>
+          <span>Private telemetry for arissetiyono.com</span>
+          <span>Server-side session cookie</span>
         </footer>
       </div>
     );
   }
 
+  const avgSeconds = summary ? Math.round(summary.avgDurationMs / 1000) : 0;
+
   return (
-    <div className="min-h-screen bg-[#f6f8f7] text-slate-900">
-      {/* Executive Header */}
-      <header className="bg-gradient-to-r from-slate-900 via-slate-800 to-[#023c26] text-white border-b border-white/10">
-        <div className="max-w-[1280px] mx-auto px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="bg-white rounded-lg px-2.5 py-1.5 flex items-center justify-center">
+    <div className={styles.shell}>
+      <main className={styles.page}>
+        {/* Page Header */}
+        <header className={styles.header}>
+          <div className={styles.headerLeft}>
+            <span className={styles.brandSurface}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logos/as-logo.png" alt="AS" className="h-5 w-auto object-contain" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-outfit text-lg font-bold tracking-tight text-white">
-                  Visitor IP &amp; Access Monitor
-                </h1>
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-                  {storage}
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Real-time IP address, click actions, password attempts &amp; duration for arissetiyono.com
+              <img src="/logos/as-logo.png" alt="Aris Setiyono" className={styles.brandMark} />
+            </span>
+            <div className={styles.titleGroup}>
+              <h1 className={styles.title}>Access log</h1>
+              <p className={styles.subtitle}>
+                Visitor IP addresses, clicks, password attempts, and session duration for arissetiyono.com
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className={styles.tools}>
+            <ThemeSwitch theme={theme} onThemeChange={handleThemeChange} iconOnly label="Switch color theme" />
             <a
               href="https://analytics.arissetiyono.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/15 border border-white/15 text-white transition-colors"
+              className={styles.externalLink}
             >
-              <span>Umami Dashboard</span>
-              <ExternalLink size={13} />
+              <span>Open Umami</span>
+              <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
             </a>
-            <button
-              type="button"
-              onClick={fetchLogs}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-              <span>Refresh</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/10 hover:bg-rose-600/80 border border-white/15 text-white transition-colors cursor-pointer"
-            >
-              <LogOut size={13} />
-              <span>Logout</span>
-            </button>
+            <Button variant="secondary" onClick={handleSignOut}>
+              <LogOut size={15} strokeWidth={1.75} aria-hidden="true" />
+              Sign out
+            </Button>
+            <Button onClick={() => fetchLogs(true)} loading={refreshing}>
+              <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
+              Refresh logs
+            </Button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="max-w-[1280px] mx-auto px-6 py-8 flex flex-col gap-6">
+        {/* Inline Error */}
+        {status === "error" && (
+          <Alert tone="danger" title={loadError || "Access log could not load"}>
+            <Button variant="secondary" size="sm" onClick={() => fetchLogs(true)}>
+              Try again
+            </Button>
+          </Alert>
+        )}
+
         {/* KPI Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              <span>Unique IPs</span>
-              <Globe size={15} className="text-emerald-700" />
-            </div>
-            <p className="font-outfit text-3xl font-bold text-slate-900 mt-2">
-              {summary ? summary.uniqueIps : "—"}
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              {summary ? `${summary.totalVisits} page visits` : "Loading..."}
-            </p>
-          </div>
+        <section className={styles.kpis} aria-label="Key metrics" aria-busy={status === "loading"}>
+          {status === "ready" && summary ? (
+            <>
+              <MetricCard
+                label="Unique IPs"
+                value={summary.uniqueIps}
+                context={`${summary.totalVisits} recorded visits`}
+              />
+              <MetricCard
+                label="Tracked clicks"
+                value={summary.totalClicks}
+                context="Contact links, CV, and projects"
+              />
+              <MetricCard
+                label="Average time on page"
+                value={avgSeconds}
+                suffix="s"
+                context="Measured on tab switch or exit"
+              />
+              <MetricCard
+                label="Portfolio unlocks"
+                value={summary.unlockSuccess}
+                context={`${summary.unlockFailed} failed attempts`}
+              />
+            </>
+          ) : (
+            [0, 1, 2, 3].map((i) => <Skeleton key={i} lines={2} className={styles.kpiSkeleton} />)
+          )}
+        </section>
 
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              <span>Tracked Clicks</span>
-              <MousePointerClick size={15} className="text-blue-600" />
-            </div>
-            <p className="font-outfit text-3xl font-bold text-slate-900 mt-2">
-              {summary ? summary.totalClicks : "—"}
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              WhatsApp, LinkedIn, Email, CV, Projects
-            </p>
-          </div>
-
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              <span>Avg Time on Page</span>
-              <Clock size={15} className="text-amber-600" />
-            </div>
-            <p className="font-outfit text-3xl font-bold text-slate-900 mt-2">
-              {summary ? formatDuration(summary.avgDurationMs) : "—"}
-            </p>
-            <p className="text-xs text-slate-500 mt-1">
-              Recorded when visitor leaves/switches tab
-            </p>
-          </div>
-
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              <span>Unlock Attempts</span>
-              {summary && summary.unlockFailed > 0 ? (
-                <ShieldAlert size={15} className="text-rose-600" />
-              ) : (
-                <ShieldCheck size={15} className="text-emerald-700" />
-              )}
-            </div>
-            <div className="flex items-baseline gap-3 mt-2">
-              <span className="font-outfit text-3xl font-bold text-emerald-700">
-                {summary ? summary.unlockSuccess : "—"}
-              </span>
-              <span className="text-xs font-semibold text-slate-400">OK</span>
-              <span className="font-outfit text-2xl font-bold text-rose-600">
-                {summary ? summary.unlockFailed : "—"}
-              </span>
-              <span className="text-xs font-semibold text-slate-400">Failed</span>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">Portfolio password gate logs</p>
-          </div>
-        </div>
-
-        {/* Recent IPs + Top Clicks */}
-        {summary && (summary.topIps.length > 0 || summary.topEvents.length > 0) && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-outfit text-sm font-bold text-slate-900">
-                  Recent Visitor IPs <span className="text-xs font-normal text-slate-400">(click IP to filter)</span>
-                </h2>
+        {/* Recent Visitor IPs + Top Clicks */}
+        {status === "ready" && summary && (summary.topIps.length > 0 || summary.topEvents.length > 0) && (
+          <section className={styles.insightsGrid} aria-label="IP and click summary">
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <h2 className={styles.sectionTitle}>Recent visitor IPs</h2>
+                <p className={styles.sectionHint}>Select an IP to filter the log</p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+              <div className={styles.ipList}>
                 {summary.topIps.map((item) => {
                   const active = search.trim() === item.ip;
                   return (
@@ -395,197 +524,215 @@ export default function AccessLogDashboard({ initialAuthenticated }: AccessLogDa
                       key={item.ip}
                       type="button"
                       onClick={() => setSearch(active ? "" : item.ip)}
-                      className={`text-left p-3 rounded-lg border transition-all cursor-pointer ${
-                        active
-                          ? "bg-emerald-50 border-emerald-500 ring-1 ring-emerald-500/30"
-                          : "bg-slate-50/70 border-slate-200 hover:border-slate-300 hover:bg-white"
-                      }`}
+                      className={`${styles.ipRow} ${active ? styles.ipRowActive : ""}`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-slate-900 truncate">
-                          {item.ip}
-                        </span>
-                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
-                          {item.count}x
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1">
-                        <span>{item.visits}v</span>
-                        <span>·</span>
-                        <span>{item.clicks}c</span>
-                        <span>·</span>
-                        <span>{formatDuration(item.totalDurationMs)}</span>
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
-                        Last: {formatWib(item.lastSeen)}
-                      </div>
+                      <span className={styles.ipRowTop}>
+                        <span className={`${styles.ipText} ${styles.mono}`}>{item.ip}</span>
+                        <Badge tone={active ? "info" : "neutral"} size="sm">
+                          {item.count} events
+                        </Badge>
+                      </span>
+                      <span className={styles.ipMeta}>
+                        {item.visits} visits, {item.clicks} clicks, {formatDuration(item.totalDurationMs)}
+                      </span>
+                      <span className={styles.ipTime}>Last seen {formatWib(item.lastSeen)}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
-              <h2 className="font-outfit text-sm font-bold text-slate-900 mb-3">
-                Top Clicked Actions
-              </h2>
+            <div className={styles.card}>
+              <div className={styles.cardHeader}>
+                <h2 className={styles.sectionTitle}>Top clicks</h2>
+                <p className={styles.sectionHint}>Most used actions</p>
+              </div>
               {summary.topEvents.length === 0 ? (
-                <p className="text-xs text-slate-400">No clicks recorded in this period.</p>
+                <p className={styles.sectionHint}>No tracked clicks in this range yet.</p>
               ) : (
-                <div className="flex flex-col gap-2">
+                <div className={styles.clickList}>
                   {summary.topEvents.map((ev) => (
                     <button
                       key={ev.name}
                       type="button"
+                      className={styles.clickItem}
                       onClick={() => {
                         setEventType("click");
                         setSearch(ev.name);
                       }}
-                      className="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-50 hover:bg-blue-50 border border-slate-200/80 transition-colors cursor-pointer"
                     >
-                      <span className="font-medium text-slate-700 truncate">{ev.name}</span>
-                      <span className="font-bold text-blue-700 ml-2">{ev.count}</span>
+                      <span className={styles.clickName}>{ev.name}</span>
+                      <span className={styles.clickCount}>{ev.count}</span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
-          </div>
+          </section>
         )}
 
-        {/* Filter Bar */}
-        <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center gap-3 justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search IP, path, click event, browser..."
-              className="w-full pl-9 pr-8 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-emerald-600"
+        {/* Events Log Card */}
+        <section className={styles.card} aria-label="Activity log" aria-busy={status === "loading"}>
+          <div className={styles.filters}>
+            <div className={styles.searchWrap}>
+              <SearchField
+                label="Filter logs"
+                placeholder="Search IP, path, action, or browser"
+                value={search}
+                onValueChange={setSearch}
+              />
+            </div>
+
+            <div className={styles.segmentGroup}>
+              <SegmentedControl
+                label="Event type"
+                options={TYPE_OPTIONS}
+                value={eventType}
+                onValueChange={setEventType}
+              />
+              <SegmentedControl
+                label="Time range"
+                options={RANGE_OPTIONS}
+                value={range}
+                onValueChange={setRange}
+              />
+            </div>
+          </div>
+
+          {status === "loading" || status === "idle" ? (
+            <Skeleton lines={6} />
+          ) : tableRows.length === 0 ? (
+            <EmptyState
+              icon={<Activity size={20} strokeWidth={1.75} aria-hidden="true" />}
+              title="No matching activity"
+              description="No visits, clicks, or unlock attempts match the current filters."
+              action={
+                <Button variant="secondary" onClick={handleResetFilters}>
+                  Reset filters
+                </Button>
+              }
             />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                aria-label="Clear search"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
+          ) : (
+            <div className={styles.tableScroll}>
+              <SortableDataTable
+                rows={tableRows}
+                columns={columns}
+                rowKey="id"
+                caption="Visitor IP and activity events"
+                defaultSort={{ key: "createdAt", direction: "desc" }}
+              />
+            </div>
+          )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {[
-              { id: "all", label: "All" },
-              { id: "visit", label: "Visits" },
-              { id: "click", label: "Clicks" },
-              { id: "unlock", label: "Unlocks" },
-              { id: "duration", label: "Duration" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setEventType(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  eventType === tab.id
-                    ? "bg-[#023c26] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-
-            <select
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 bg-white cursor-pointer focus:outline-none focus:border-emerald-600"
-            >
-              <option value={1}>Last 24 hours</option>
-              <option value={7}>Last 7 days</option>
-              <option value={30}>Last 30 days</option>
-              <option value={0}>All time</option>
-            </select>
+          <div className={styles.footerNote}>
+            <span>Storage backend: {storage}</span>
+            <span>Showing up to 250 most recent events</span>
           </div>
-        </div>
-
-        {loadError && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium px-4 py-3 rounded-xl">
-            {loadError}
-          </div>
-        )}
-
-        {/* Activity Table */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4 whitespace-nowrap">Time (WIB)</th>
-                  <th className="py-3 px-4 whitespace-nowrap">IP Address</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Type</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Action / Event</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Page / Target</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Duration</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Device / Browser</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {events.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-400">
-                      {loading ? "Loading access logs..." : "No access events recorded yet for this filter."}
-                    </td>
-                  </tr>
-                ) : (
-                  events.map((ev) => (
-                    <tr key={ev.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 whitespace-nowrap text-slate-600 font-mono text-[11px]">
-                        {formatWib(ev.createdAt)}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setSearch(ev.ip)}
-                          className="font-mono font-bold text-slate-900 hover:text-emerald-700 hover:underline cursor-pointer"
-                          title="Filter by this IP"
-                        >
-                          {ev.ip}
-                        </button>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <EventBadge type={ev.eventType} />
-                      </td>
-                      <td className="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">
-                        {ev.eventName}
-                      </td>
-                      <td className="py-3 px-4 text-slate-600 max-w-[260px] truncate" title={ev.target || ev.path}>
-                        <span className="font-mono text-[11px] text-slate-500">{ev.path}</span>
-                        {ev.target && (
-                          <span className="ml-1.5 text-slate-800 font-medium">→ {ev.target}</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-slate-700">
-                        {formatDuration(ev.durationMs)}
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5 text-slate-600" title={ev.userAgent}>
-                          <DeviceIcon device={ev.device} />
-                          <span>
-                            {ev.browser} · {ev.os}
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        </section>
       </main>
+
+      {/* Right-side Detail Drawer for IP Inspection */}
+      <Drawer
+        open={selectedEvent !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedEvent(null);
+        }}
+      >
+        <DrawerContent
+          side="right"
+          title={drawerEvent ? `Visitor ${drawerEvent.ip}` : "Visitor details"}
+          description={
+            drawerEvent
+              ? `${drawerEvent.browser} on ${drawerEvent.os} (${drawerEvent.device})`
+              : undefined
+          }
+        >
+          {drawerEvent && (
+            <div className={styles.drawerBody}>
+              <div className={styles.drawerIpRow}>
+                <span className={`${styles.ipText} ${styles.mono}`}>{drawerEvent.ip}</span>
+                <CopyButton value={drawerEvent.ip} label="Copy IP" />
+              </div>
+
+              <div className={styles.drawerFacts}>
+                <div className={styles.factCell}>
+                  <span className={styles.factLabel}>Event</span>
+                  <span className={styles.factValue}>{drawerEvent.eventName}</span>
+                </div>
+                <div className={styles.factCell}>
+                  <span className={styles.factLabel}>Time (WIB)</span>
+                  <span className={`${styles.factValue} ${styles.mono}`}>
+                    {formatWib(drawerEvent.createdAt)}
+                  </span>
+                </div>
+                <div className={styles.factCell}>
+                  <span className={styles.factLabel}>Page</span>
+                  <span className={`${styles.factValue} ${styles.mono}`}>{drawerEvent.path}</span>
+                </div>
+                <div className={styles.factCell}>
+                  <span className={styles.factLabel}>Duration</span>
+                  <span className={`${styles.factValue} ${styles.mono}`}>
+                    {formatDuration(drawerEvent.durationMs)}
+                  </span>
+                </div>
+                <div className={styles.factCell}>
+                  <span className={styles.factLabel}>Referrer</span>
+                  <span className={styles.factValue}>{drawerEvent.referrer || "Direct"}</span>
+                </div>
+                <div className={styles.factCell}>
+                  <span className={styles.factLabel}>Session ID</span>
+                  <span className={`${styles.factValue} ${styles.mono}`}>
+                    {drawerEvent.sessionId || "None"}
+                  </span>
+                </div>
+              </div>
+
+              <div className={styles.factCell}>
+                <span className={styles.factLabel}>User agent</span>
+                <span className={styles.factValue}>{drawerEvent.userAgent || "Not sent"}</span>
+              </div>
+
+              <div className={styles.drawerActions}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setSearch(drawerEvent.ip);
+                    setSelectedEvent(null);
+                  }}
+                >
+                  Filter table by IP
+                </Button>
+              </div>
+
+              <div className={styles.drawerTimeline}>
+                <h3 className={styles.sectionTitle}>
+                  Recent events from this IP ({selectedIpEvents.length})
+                </h3>
+                {selectedIpEvents.map((ev) => {
+                  const meta = badgeMeta(ev.eventType);
+                  return (
+                    <div key={ev.id} className={styles.timelineRow}>
+                      <div className={styles.timelineTop}>
+                        <Badge tone={meta.tone} dot size="sm">
+                          {meta.label}
+                        </Badge>
+                        <span className={`${styles.ipTime} ${styles.mono}`}>
+                          {formatWib(ev.createdAt)}
+                        </span>
+                      </div>
+                      <span className={styles.factValue}>
+                        {ev.eventName} on {ev.path}
+                        {ev.target ? ` (${ev.target})` : ""}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }

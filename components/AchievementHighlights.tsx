@@ -1,44 +1,126 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Users, Database, Layers, Network, CheckCircle2, Bot, X, Star, ArrowRight, type LucideIcon } from "lucide-react";
-import CountUp from "@/components/CountUp";
+import { motion, useReducedMotion } from "motion/react";
+import { Users, Database, Layers, Network, CheckCircle2, Bot, ArrowRight, type LucideIcon } from "lucide-react";
+import { AnimatedCounter } from "@/components/arc/animated-counter/animated-counter";
+import { Drawer, DrawerContent, useDrawerItem } from "@/components/arc/drawer/drawer";
+import { motionTokens } from "@/components/arc/lib/motion-tokens";
+import styles from "./achievements.module.css";
+
+type MetricTone = "emerald" | "sky" | "amber" | "teal" | "green" | "cyan";
 
 interface Achievement {
   icon: LucideIcon;
   value: string;
   label: string;
   detail: string;
+  tone: MetricTone;
+  /** What the drawer list counts, such as "brands". Required when items are set. */
+  noun?: string;
   items?: string[];
-  accent: "amber" | "blue" | "violet" | "cyan" | "emerald" | "fuchsia";
 }
 
-const accentStyles: Record<Achievement["accent"], { icon: string; iconBg: string; border: string; glow: string }> = {
-  amber: { icon: "text-amber-400", iconBg: "bg-amber-500/10", border: "border-amber-500/20", glow: "245, 158, 11" },
-  blue: { icon: "text-blue-400", iconBg: "bg-blue-500/10", border: "border-blue-500/20", glow: "59, 130, 246" },
-  violet: { icon: "text-violet-400", iconBg: "bg-violet-500/10", border: "border-violet-500/20", glow: "167, 139, 250" },
-  cyan: { icon: "text-cyan-400", iconBg: "bg-cyan-500/10", border: "border-cyan-500/20", glow: "34, 211, 238" },
-  emerald: { icon: "text-emerald-400", iconBg: "bg-emerald-500/10", border: "border-emerald-500/20", glow: "16, 185, 129" },
-  fuchsia: { icon: "text-fuchsia-400", iconBg: "bg-fuchsia-500/10", border: "border-fuchsia-500/20", glow: "232, 121, 249" },
-};
+interface Brand {
+  name: string;
+  /** Logo in /public/logos. Brands without one show their name in text. */
+  logo?: string;
+  /** Rendered height in px. Wordmarks differ a lot in proportion, so each is tuned to look the same size. */
+  height?: number;
+  tagline: string;
+  group: BrandGroupId;
+}
+
+type BrandGroupId = "mra" | "serial";
+
+const brandGroups: {
+  id: BrandGroupId;
+  company: string;
+  label: string;
+  period: string;
+  scope: string;
+  current?: boolean;
+  companyLogo?: string;
+}[] = [
+  {
+    id: "mra",
+    company: "Holding MRA Group",
+    label: "Luxury retail portfolio",
+    period: "2023 – 2026",
+    scope: "ERP, Clienteling, POS & IT Business Partnership",
+  },
+  {
+    id: "serial",
+    company: "SERIAL",
+    label: "Lifestyle retail portfolio",
+    period: "2026 – Present",
+    scope: "2026 Digital Transformation · ERP, E-commerce, Data/BI & IT Stewardship",
+    current: true,
+    companyLogo: "/logos/serial.svg",
+  },
+];
+
+const brands: Brand[] = [
+  { name: "Bvlgari", logo: "/logos/bulgari.svg", height: 15, tagline: "High Jewelry & Timepieces", group: "mra" },
+  { name: "Omega", logo: "/logos/omega.svg", height: 32, tagline: "Swiss Watchmaking", group: "mra" },
+  { name: "Wiggle Wiggle", logo: "/logos/wiggle-wiggle.png", height: 28, tagline: "Lifestyle Retail", group: "mra" },
+  { name: "Kiehl's", logo: "/logos/kiehls.svg", height: 32, tagline: "Luxury Skincare", group: "mra" },
+  { name: "Lancôme", logo: "/logos/lancome.svg", height: 24, tagline: "Luxury Beauty", group: "mra" },
+  { name: "YSL", logo: "/logos/ysl.svg", height: 34, tagline: "Yves Saint Laurent Beauty", group: "mra" },
+  { name: "Armani Beauty", logo: "/logos/giorgio-armani.svg", height: 14, tagline: "Giorgio Armani Beauty", group: "mra" },
+  { name: "Chronologie", logo: "/logos/chronologie.webp", height: 22, tagline: "Curator of Timepieces", group: "mra" },
+  { name: "Corkcicle", logo: "/logos/corkcicle.svg", height: 16, tagline: "corkcicle.id · Drinkware", group: "serial" },
+  { name: "Owala", logo: "/logos/owala.svg", height: 22, tagline: "owalalife.id · Hydration", group: "serial" },
+  { name: "BAGGU", logo: "/logos/baggu.svg", height: 18, tagline: "Lifestyle & Accessories", group: "serial" },
+];
+
+const brandByName = new Map(brands.map((brand) => [brand.name, brand]));
+
+function BrandMark({ brand, scale = 1 }: { brand: Brand; scale?: number }) {
+  if (!brand.logo) return <span className={styles.wordmark}>{brand.name}</span>;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- small static logos; next/image adds nothing for SVG
+    <img
+      src={brand.logo}
+      alt={brand.name}
+      className={styles.logo}
+      style={{ height: Math.round((brand.height ?? 24) * scale) }}
+      loading="lazy"
+      decoding="async"
+    />
+  );
+}
 
 const achievements: Achievement[] = [
   {
     icon: Users,
-    value: "8",
-    label: "Luxury Brands Managed",
-    detail: "Bvlgari, Omega, Wiggle Wiggle & more",
-    items: ["Bvlgari", "Omega", "Wiggle Wiggle", "Kiehl's", "Lancôme", "YSL", "Armani Beauty", "Chronologie"],
-    accent: "amber",
+    value: String(brands.length),
+    label: "Luxury and lifestyle brands managed",
+    detail: "Bvlgari, Omega, Corkcicle, Owala and more",
+    tone: "amber",
+    noun: "brands",
+    items: brands.map((brand) => brand.name),
   },
-  { icon: Database, value: "3", label: "ERP Implementations", detail: "Ginee, Retailsoft, NetSuite", accent: "blue" },
+  {
+    icon: Database,
+    value: "3",
+    label: "ERP implementations",
+    detail: "Ginee, Retailsoft, Oracle NetSuite",
+    tone: "sky",
+    noun: "ERPs",
+    items: [
+      "Oracle NetSuite ERP — Multi-entity rollout & finance integration (MRA & SERIAL)",
+      "Retailsoft ERP — End-to-end luxury retail POS, stock & data migration (MRA Group)",
+      "Ginee ERP — Omnichannel marketplace synchronization & order automation",
+    ],
+  },
   {
     icon: Layers,
     value: "16+",
-    label: "Internal Apps Built",
-    detail: "Web & Mobile Applications",
-    accent: "violet",
+    label: "Internal apps built",
+    detail: "Web and mobile applications in production",
+    tone: "emerald",
+    noun: "apps",
     items: [
       "Catalogo (Catalog Digital) Mobile Apps (iOS & Android)",
       "CRM Internal (App Sheet)",
@@ -58,152 +140,221 @@ const achievements: Achievement[] = [
       "Bvlgari Service Center",
     ],
   },
-  { icon: Network, value: "Multi", label: "Entities Managed", detail: "Multi-Company & Multi-Brand", accent: "cyan" },
-  { icon: CheckCircle2, value: "100%", label: "Project Delivery Track", detail: "On-time & On-budget Delivery", accent: "emerald" },
-  { icon: Bot, value: "AI", label: "Driven Initiatives", detail: "Exploring AI for Retail Ops", accent: "fuchsia" },
+  {
+    icon: Network,
+    value: "Multi",
+    label: "Entities managed",
+    detail: "Multi-company and multi-brand groups",
+    tone: "teal",
+  },
+  {
+    icon: CheckCircle2,
+    value: "100%",
+    label: "Project delivery track",
+    detail: "On-time and on-budget enterprise rollouts",
+    tone: "green",
+  },
+  {
+    icon: Bot,
+    value: "AI",
+    label: "Driven initiatives",
+    detail: "Agentic workflows & retail intelligence",
+    tone: "cyan",
+  },
 ];
 
-const orbs = [
-  { className: "top-[-60px] left-[8%] w-64 h-64 bg-emerald-500", duration: 9 },
-  { className: "bottom-[-80px] right-[12%] w-72 h-72 bg-amber-500", duration: 11 },
-  { className: "top-[20%] right-[30%] w-48 h-48 bg-violet-500", duration: 13 },
-];
+/** "16+" becomes 16 with a "+" suffix; text values such as "Multi" stay as they are. */
+function Value({ value }: { value: string }) {
+  const match = value.match(/^(\d+)(.*)$/);
+  if (!match) return <span className={styles.value}>{value}</span>;
+  return (
+    <span className={styles.value}>
+      <AnimatedCounter value={Number(match[1])} suffix={match[2] || undefined} animateOnView />
+    </span>
+  );
+}
 
 export default function AchievementHighlights() {
+  const reduced = useReducedMotion();
   const [selected, setSelected] = useState<Achievement | null>(null);
+  const shown = useDrawerItem(selected);
 
   return (
-    <section id="achievements" className="achievements-panel section-container relative overflow-hidden">
-      {/* Animated background orbs */}
-      {orbs.map((orb, i) => (
-        <motion.div
-          key={i}
-          className={`absolute rounded-full blur-3xl opacity-10 pointer-events-none -z-0 ${orb.className}`}
-          animate={{ scale: [1, 1.15, 1], opacity: [0.08, 0.16, 0.08] }}
-          transition={{ duration: orb.duration, repeat: Infinity, ease: "easeInOut" }}
-        />
-      ))}
-
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-60px" }}
-        transition={{ duration: 0.5 }}
-        className="relative flex items-center justify-between gap-4"
-      >
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <Star size={16} />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="text-2xl font-bold tracking-tight text-white font-outfit leading-none">
-              <span className="text-emerald-400">Achievement</span> Highlights
+    <section id="achievements" aria-labelledby="achievements-title" className={`section-container ${styles.arc}`}>
+      <div className={styles.showcasePanel}>
+        <div className={styles.header}>
+          <div className={styles.heading}>
+            <h2 id="achievements-title" className={styles.title}>
+              Achievement <span className={styles.titleAccent}>Highlights.</span>
             </h2>
-            <span className="h-0.5 w-8 rounded-full bg-emerald-400" />
+            <p className={styles.lede}>
+              Measurable results from leading retail operations, ERP transformations, and internal digital platforms.
+            </p>
           </div>
+          <a href="#projects" className={`${styles.link} no-print`}>
+            See projects
+            <ArrowRight size={14} strokeWidth={1.85} aria-hidden="true" className={styles.arrow} />
+          </a>
         </div>
-        <a
-          href="#projects"
-          className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 hover:text-emerald-100 transition-colors no-print shrink-0"
-        >
-          Lihat Semua Pencapaian
-          <ArrowRight size={14} />
-        </a>
-      </motion.div>
 
-      <div className="relative grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mt-2">
-        {achievements.map((item, index) => {
-          const Icon = item.icon;
-          const clickable = !!item.items;
-          const Comp = clickable ? motion.button : motion.div;
-          const style = accentStyles[item.accent];
-          return (
-            <Comp
-              key={item.label}
-              type={clickable ? "button" : undefined}
-              onClick={clickable ? () => setSelected(item) : undefined}
-              initial={{ opacity: 0, y: 28, scale: 0.92 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.55, delay: index * 0.09, ease: [0.21, 0.47, 0.32, 0.98] }}
-              whileHover={{
-                y: -6,
-                boxShadow: `0 20px 40px -12px rgba(${style.glow}, 0.35)`,
-                transition: { duration: 0.2, ease: "easeOut" },
-              }}
-              className={`achievement-card flex flex-col gap-3 text-left ${clickable ? "cursor-pointer" : "cursor-default"}`}
-            >
-              <motion.div
-                initial={{ scale: 0, rotate: -120 }}
-                whileInView={{ scale: 1, rotate: 0 }}
-                viewport={{ once: true, margin: "-60px" }}
-                transition={{ delay: index * 0.09 + 0.2, type: "spring", stiffness: 260, damping: 14 }}
-                whileHover={{ scale: 1.15, rotate: 8, transition: { duration: 0.2 } }}
-                className={`p-2 w-fit rounded-lg border ${style.iconBg} ${style.icon} ${style.border}`}
-              >
-                <Icon size={16} />
-              </motion.div>
-              <div>
-                <div className="text-lg font-extrabold font-outfit text-white">
-                  <CountUp value={item.value} />
+        <ul className={styles.grid}>
+          {achievements.map((item, index) => {
+            const Icon = item.icon;
+            const body = (
+              <>
+                <div className={styles.cardTop}>
+                  <span className={styles.iconBadge} data-tone={item.tone}>
+                    <Icon size={17} strokeWidth={1.9} aria-hidden="true" />
+                  </span>
+                  {item.items ? (
+                    <span className={`${styles.more} no-print`}>
+                      <span className={styles.moreText}>View {item.items.length} {item.noun}</span>
+                      <ArrowRight size={13} strokeWidth={1.9} aria-hidden="true" className={styles.arrow} />
+                    </span>
+                  ) : null}
                 </div>
-                <div className="text-4xs text-slate-300 font-semibold tracking-wide mt-0.5">{item.label}</div>
-                <p className="text-5xs text-slate-400 mt-1">{item.detail}</p>
-              </div>
-            </Comp>
-          );
-        })}
+                <div className={styles.figure}>
+                  <Value value={item.value} />
+                  <span className={styles.accentRule} data-tone={item.tone} aria-hidden="true" />
+                  <p className={styles.label}>{item.label}</p>
+                  <p className={styles.detail}>{item.detail}</p>
+                </div>
+              </>
+            );
+
+            return (
+              <motion.li
+                key={item.label}
+                className={styles.item}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+                whileInView={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: "-60px" }}
+                transition={
+                  reduced
+                    ? { duration: motionTokens.duration.instant }
+                    : {
+                        duration: motionTokens.duration.considered,
+                        ease: [...motionTokens.ease.enter],
+                        delay: index * 0.05,
+                      }
+                }
+              >
+                {item.items ? (
+                  <button type="button" className={styles.cell} onClick={() => setSelected(item)}>
+                    {body}
+                  </button>
+                ) : (
+                  <div className={styles.cell}>{body}</div>
+                )}
+              </motion.li>
+            );
+          })}
+        </ul>
       </div>
 
-      {/* Detail modal */}
-      <AnimatePresence>
-        {selected && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-md no-print">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 300, damping: 25 }}
-              className="bg-white rounded-2xl w-full max-w-xl max-h-[80vh] overflow-y-auto shadow-2xl border border-slate-100 relative flex flex-col"
-            >
-              <button
-                onClick={() => setSelected(null)}
-                className="absolute top-4 right-4 z-10 p-2 rounded-full bg-slate-100/80 hover:bg-slate-200 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-              >
-                <X size={16} />
-              </button>
+      <div className={styles.brands}>
+        <div className={styles.brandsHeader}>
+          <div>
+            <h3 className={styles.brandsTitle}>Brands I have worked with</h3>
+            <p className={styles.brandsSubtitle}>
+              11 global luxury and lifestyle brands managed across two multi-brand retail groups.
+            </p>
+          </div>
+          <span className={styles.brandsCount}>{brands.length} global brands</span>
+        </div>
 
-              <div className="p-8 flex flex-col gap-5">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">
-                    <selected.icon size={18} />
+        <div className={styles.brandPanels}>
+          {brandGroups.map((group) => {
+            const groupBrands = brands.filter((brand) => brand.group === group.id);
+            return (
+              <div
+                key={group.id}
+                className={`${styles.brandPanel} ${group.current ? styles.brandPanelCurrent : styles.brandPanelMra}`}
+              >
+                <div className={styles.panelTop}>
+                  <div className={styles.panelMeta}>
+                    <div className={styles.panelTitleRow}>
+                      {group.companyLogo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={group.companyLogo}
+                          alt={group.company}
+                          className={styles.panelCompanyLogo}
+                        />
+                      ) : (
+                        <span id={`brands-${group.id}`} className={styles.panelCompany}>
+                          {group.company}
+                        </span>
+                      )}
+                      <span
+                        className={`${styles.panelBadge} ${group.current ? styles.panelBadgeCurrent : ""}`}
+                      >
+                        {group.current && <span className={styles.liveDot} aria-hidden="true" />}
+                        {group.period}
+                      </span>
+                    </div>
+                    <p id={group.companyLogo ? `brands-${group.id}` : undefined} className={styles.panelScope}>
+                      {group.scope}
+                    </p>
                   </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-900 font-outfit leading-tight">
-                      {selected.label}
-                    </h3>
-                    <p className="text-4xs text-slate-500 mt-0.5">{selected.items?.length} item terdaftar.</p>
-                  </div>
+                  <span className={styles.panelCount}>{groupBrands.length} brands</span>
                 </div>
 
-                <ul className="flex flex-col gap-2.5">
-                  {selected.items?.map((entry, idx) => (
-                    <li
-                      key={entry}
-                      className="flex items-start gap-3 text-sm text-slate-700 leading-snug p-3 rounded-lg bg-slate-50 border border-slate-100"
+                <ul
+                  className={group.id === "mra" ? styles.logosMra : styles.logosSerial}
+                  aria-labelledby={`brands-${group.id}`}
+                >
+                  {groupBrands.map((brand, idx) => (
+                    <motion.li
+                      key={brand.name}
+                      className={group.id === "mra" ? styles.brandTile : styles.brandTileRow}
+                      initial={reduced ? false : { opacity: 0, y: 8 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true, margin: "-40px" }}
+                      transition={{
+                        duration: reduced ? 0 : motionTokens.duration.standard,
+                        delay: reduced ? 0 : idx * 0.035,
+                        ease: [...motionTokens.ease.enter],
+                      }}
                     >
-                      <span className="text-4xs font-bold text-emerald-700 bg-emerald-100 rounded-full w-5 h-5 flex items-center justify-center shrink-0 mt-0.5">
-                        {idx + 1}
-                      </span>
-                      {entry}
-                    </li>
+                      <div className={styles.brandMarkWrap}>
+                        <BrandMark brand={brand} />
+                      </div>
+                      <span className={styles.brandTagline}>{brand.tagline}</span>
+                    </motion.li>
                   ))}
                 </ul>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+            );
+          })}
+        </div>
+      </div>
+
+      <Drawer open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        <DrawerContent
+          side="right"
+          className={styles.arc}
+          title={shown?.label ?? "Details"}
+          description={shown?.items ? `${shown.items.length} ${shown.noun}` : undefined}
+        >
+          <ol className={styles.list}>
+            {shown?.items?.map((entry, idx) => {
+              const brand = brandByName.get(entry);
+              return (
+                <li key={entry} className={styles.row}>
+                  <span className={styles.index}>{idx + 1}</span>
+                  <span>{entry}</span>
+                  {brand?.logo ? (
+                    <span className={styles.rowLogo} aria-hidden="true">
+                      <BrandMark brand={{ ...brand, name: "" }} scale={0.75} />
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        </DrawerContent>
+      </Drawer>
     </section>
   );
 }

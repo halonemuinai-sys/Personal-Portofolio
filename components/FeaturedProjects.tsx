@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import ProjectFilter from "@/components/ProjectFilter";
 
@@ -15,13 +16,13 @@ export default function FeaturedProjects() {
             Strategic projects I&apos;ve led to drive digital transformation and business efficiency.
           </p>
         </div>
-        <a
-          href="#projects"
+        <Link
+          href="/blog"
           className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-950 no-print shrink-0 sm:mt-2"
         >
-          Lihat Semua Proyek
+          Read case studies
           <ArrowRight size={14} />
-        </a>
+        </Link>
       </div>
 
       <ProjectFilter />

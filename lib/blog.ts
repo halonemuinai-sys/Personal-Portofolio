@@ -7,7 +7,7 @@ export interface BlogMeta {
   tags: string[];
 }
 
-export const postSlugs = ["bvlgari-advisor-portal"] as const;
+export const postSlugs = ["bvlgari-advisor-portal", "bvlgari-analytics-platform"] as const;
 
 export type PostSlug = (typeof postSlugs)[number];
 

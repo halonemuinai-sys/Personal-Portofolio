@@ -1,0 +1,90 @@
+export const metadata = {
+  title: "Bvlgari Analytics Platform: Merevolusi Keputusan Ritel Melalui Integrasi Data Terpadu",
+  excerpt:
+    "Platform Business Intelligence yang mengintegrasikan data POS, CRM, traffic, dan inventaris butik Bvlgari ke dalam satu dashboard real-time — lengkap dengan sandbox simulasi dan forecasting berbasis AI.",
+  date: "2026-07-07",
+  category: "Product Case Study",
+  project: "bvlgari-analytics",
+  tags: ["Business Intelligence", "Supabase", "Recharts", "Retail Analytics"],
+};
+
+Dalam ritel barang mewah, setiap detail interaksi pelanggan sangat berharga — namun data yang tersebar di berbagai sistem terpisah membuatnya sulit dimanfaatkan.
+
+Artikel ini merangkum pengembangan **Bvlgari Analytics Platform**, platform Business Intelligence (BI) yang mengintegrasikan seluruh data operasional butik Bvlgari, diulas melalui kerangka kerja Issue, Objective, dan KPI.
+
+## 1. The Issue: Tantangan Fragmentasi Data
+
+Sebelum platform ini dibangun, manajemen dan operasional butik Bvlgari menghadapi hambatan klasik dalam pengelolaan informasi ritel:
+
+- **Silo Data Terfragmentasi** — Data POS, CRM, dan traffic pengunjung berada di sistem terpisah; analis harus menyatukannya secara manual lewat Excel.
+- **Sinkronisasi Stok Lambat** — Data stok didorong manual lewat Google Apps Script (GAS) lama, menyulitkan sinkronisasi dinamis dengan sistem Inventory Valuation.
+- **Analisis Tren Historis Terbatas** — Tanpa visualisasi tren multi-tahun (YoY), tim kesulitan membandingkan performa semesteran — misalnya Januari–Juni 2023 vs 2026.
+- **Risiko Human Error** — Pembersihan data, seperti input komisi kartu dari Excel dengan format desimal/spasi berantakan, masih manual tanpa auto-correct.
+
+## 2. The Objective: Visi Integrasi & Akses Real-Time
+
+Untuk menjawab masalah di atas, Bvlgari Analytics Platform dirancang dengan tujuan strategis berikut:
+
+- **Single Source of Truth** — Satu dasbor terpadu yang menyinkronkan data transaksi dari API Bvlgari, kunjungan butik, dan penilaian inventaris ke database Supabase.
+- **Otomatisasi Operasional** — Sinkronisasi stok otomatis setiap tanggal 1 dari API Inventory Valuation ke Daily Sales Report, plus auto-correct saat paste data komisi kartu.
+- **Simulasi & Analisis Prediktif** — Sandbox interaktif untuk memproyeksikan target penjualan (Sales Simulator) dan membandingkan performa tahunan (Comparison Sandbox 2023–2026) tanpa menyentuh database produksi.
+- **Visualisasi Premium** — Grafik tren interaktif (Recharts & Canvas Chart) untuk memantau performa butik se-Indonesia secara real-time.
+
+## 3. The KPI: Dampak Terukur untuk Keunggulan Butik
+
+Keberhasilan platform ini diukur dari peningkatan efisiensi operasional dan ketajaman analisis bisnis:
+
+<table>
+  <thead>
+    <tr>
+      <th>Kategori KPI</th>
+      <th>Metrik Utama</th>
+      <th>Dampak Setelah Implementasi</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Operational Efficiency</td>
+      <td>Sync Time & Data Preparation</td>
+      <td>Pemrosesan stok & transaksi menyusut dari jam/hari menjadi hitungan detik lewat sinkronisasi API sekali klik.</td>
+    </tr>
+    <tr>
+      <td>Data Integrity</td>
+      <td>Input Error Rate</td>
+      <td>Kesalahan entri data menurun drastis berkat auto-correct format angka (spasi & pemisah ribuan otomatis).</td>
+    </tr>
+    <tr>
+      <td>Retail Performance</td>
+      <td>Conversion Rate (CR)</td>
+      <td>Data footfall dan POS digabung untuk menghasilkan rasio konversi traffic-ke-penjualan per butik secara langsung.</td>
+    </tr>
+    <tr>
+      <td>Strategic Decision</td>
+      <td>Forecast Accuracy & YoY Trend</td>
+      <td>Performa kumulatif toko (Physical + Incoming − Outgoing) periode Jan–Jun 2023–2026 dapat dibandingkan berdampingan untuk menilai laju pertumbuhan YoY.</td>
+    </tr>
+  </tbody>
+</table>
+
+## Fitur Utama & Keunggulan
+
+Platform ini terbagi ke dalam empat modul besar yang saling berinteraksi:
+
+### A. Modul Ikhtisar Penjualan (Overview)
+
+- **Monthly, Quarterly & Annual Overview** — Realisasi penjualan vs target dengan indikator warna performa.
+- **Smart Forecasting (AI-Driven)** — Proyeksi tren penjualan dari data historis untuk mempermudah perencanaan stok.
+
+### B. Modul Operasional & Crossing Sales
+
+- **Daily Sales Report (Dynamic Stock Gate)** — Sistem otomatis memilih sumber stok: data GAS lama (`stock_store`) untuk periode sebelum Juli 2026, dan API Inventory Valuation sejak 1 Juli 2026.
+- **Crossing Sales & Mobility** — Melacak performa bersih butik (Physical Sales + Incoming − Outgoing), lengkap dengan tombol Compare 2023–2026 untuk mengunduh laporan Excel dan grafik tren tahunan.
+
+### C. Modul Simulasi & Sandbox
+
+- **Comparison Sandbox (Jan–Jun)** — Pengguna dapat mengedit angka penjualan bulanan secara langsung; grafik garis di sampingnya bergerak real-time mengikuti simulasi, dan hasilnya dapat diekspor ke Excel beserta grafiknya.
+- **Sales Simulator** — Memproyeksikan pendapatan berdasarkan footfall, conversion rate, dan kampanye pemasaran.
+
+### D. Modul CRM & Kunjungan (Traffic)
+
+- **CRM Profiling & CRM Footfall** — Menganalisis segmentasi pelanggan (VIP, New, Repeat) dan pengaruh kunjungan VIP terhadap performa penjualan butik secara spasial.

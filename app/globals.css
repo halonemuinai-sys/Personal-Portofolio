@@ -297,35 +297,6 @@ body {
   background-clip: text;
 }
 
-/* Achievements Panel Style */
-.achievements-panel {
-  background-color: var(--accent-emerald-dark);
-  color: white;
-  border-radius: 16px;
-  padding: 48px;
-  margin-top: 40px;
-  box-shadow: 0 10px 30px -10px rgba(2, 44, 30, 0.2);
-}
-
-.achievement-card {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 24px;
-  transition: all 0.3s ease;
-}
-
-.achievement-card:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.15);
-  transform: translateY(-2px);
-}
-
-@media (max-width: 768px) {
-  .achievements-panel {
-    padding: 28px 20px;
-  }
-}
 
 /* Print View CSS overrides */
 @media print {

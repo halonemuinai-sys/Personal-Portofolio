@@ -4,7 +4,7 @@ import { ADMIN_LOG_COOKIE_NAME, isValidAdminLogCookie } from "@/lib/auth";
 import AccessLogDashboard from "@/components/AccessLogDashboard";
 
 export const metadata: Metadata = {
-  title: "Access & IP Monitor — Aris Setiyono",
+  title: "Access log: Aris Setiyono",
   robots: {
     index: false,
     follow: false,

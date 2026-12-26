@@ -1,8 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { motion } from "framer-motion";
-import CountUp from "@/components/CountUp";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
+import ExperienceMetrics from "@/components/ExperienceMetrics";
 import {
   Briefcase,
   TrendingUp,
@@ -10,10 +10,6 @@ import {
   Building2,
   UtensilsCrossed,
   Clapperboard,
-  Gem,
-  Layers,
-  Code2,
-  Target,
   CheckCircle2,
   Server,
   Database,
@@ -40,7 +36,7 @@ import {
   Mail,
   MessageCircle,
   Sheet,
-  Star,
+  ShoppingBag,
   type LucideIcon,
 } from "lucide-react";
 
@@ -49,28 +45,9 @@ interface TechItem {
   icon: LucideIcon;
 }
 
-type StatAccent = "emerald" | "amber" | "blue" | "violet" | "rose" | "cyan";
-
-const statAccent: Record<StatAccent, { icon: string; iconBg: string; border: string; glow: string; line: string; value: string }> = {
-  emerald: { icon: "text-emerald-600", iconBg: "bg-emerald-50", border: "border-emerald-500/20", glow: "16, 185, 129", line: "bg-emerald-500", value: "text-emerald-700" },
-  amber: { icon: "text-amber-600", iconBg: "bg-amber-50", border: "border-amber-500/20", glow: "245, 158, 11", line: "bg-amber-500", value: "text-amber-700" },
-  blue: { icon: "text-blue-600", iconBg: "bg-blue-50", border: "border-blue-500/20", glow: "59, 130, 246", line: "bg-blue-500", value: "text-blue-700" },
-  violet: { icon: "text-violet-600", iconBg: "bg-violet-50", border: "border-violet-500/20", glow: "167, 139, 250", line: "bg-violet-500", value: "text-violet-700" },
-  rose: { icon: "text-rose-600", iconBg: "bg-rose-50", border: "border-rose-500/20", glow: "244, 63, 94", line: "bg-rose-500", value: "text-rose-700" },
-  cyan: { icon: "text-cyan-600", iconBg: "bg-cyan-50", border: "border-cyan-500/20", glow: "34, 211, 238", line: "bg-cyan-500", value: "text-cyan-700" },
-};
-
-const stats: { icon: LucideIcon; value: string; label: string; accent: StatAccent }[] = [
-  { icon: Briefcase, value: "9+", label: "Years Experience", accent: "emerald" },
-  { icon: Gem, value: "8", label: "Luxury Brands", accent: "amber" },
-  { icon: Layers, value: "3", label: "ERP Implementations", accent: "blue" },
-  { icon: Code2, value: "16+", label: "Internal Applications", accent: "violet" },
-  { icon: Target, value: "100%", label: "Project Delivery Track Record", accent: "rose" },
-  { icon: Building2, value: "Multi", label: "Company & Entity", accent: "cyan" },
-];
-
 const timeline: { id: string; company: string; role: string; period: string; icon: LucideIcon; current: boolean }[] = [
-  { id: "biz-partner", company: "Holding MRA Group", role: "IT Business Partner", period: "Aug 2025 – Present", icon: Briefcase, current: true },
+  { id: "serial", company: "PT Serial Cipta Berdikari (SERIAL)", role: "Digital Operations Lead", period: "Nov 2026 – Present", icon: ShoppingBag, current: true },
+  { id: "biz-partner", company: "Holding MRA Group", role: "IT Business Partner", period: "Aug 2025 – Oct 2026", icon: Briefcase, current: false },
   { id: "it-manager", company: "Holding MRA Group", role: "IT Manager", period: "Jan 2024 – Jul 2025", icon: TrendingUp, current: false },
   { id: "it-asst-mra", company: "Holding MRA Group", role: "IT Assistant Manager", period: "Feb 2023 – Dec 2023", icon: User, current: false },
   { id: "penta", company: "Penta Ocean Construction Co., Ltd", role: "IT Assistant Manager", period: "Apr 2019 – Feb 2023", icon: Building2, current: false },
@@ -89,10 +66,53 @@ const focusAreas = [
   "Executive Partnership",
 ];
 
+const serialFocusAreas = [
+  "Strategic IT & 2026 Roadmap",
+  "Enterprise Systems (ERP / OMS / POS)",
+  "Data Warehouse & BI Analytics",
+  "Process Automation & Integration",
+  "Security, Identity & IT Stewardship",
+  "Team, Vendor & Change Leadership",
+];
+
+const serialScopeDomains = [
+  { label: "ERP & Retail Ops", stack: "NetSuite · WMS/OMS · POS" },
+  { label: "Commerce & Web", stack: "Shopify · Midtrans · Cloudflare" },
+  { label: "Data & BI", stack: "BI Serial · Snowflake · Airflow · Looker" },
+  { label: "Cloud & Governance", stack: "AWS · Google Workspace · SSO/RBAC · Notion" },
+];
+
+const serialAchievements: { pillar: string; text: string }[] = [
+  {
+    pillar: "Strategic Roadmap & Digital Transformation",
+    text: "Defining and executing SERIAL's 2026 digital operations roadmap — aligning system modernization, build-vs-buy decisions, and ROI-driven initiatives with multi-brand retail expansion.",
+  },
+  {
+    pillar: "Enterprise Systems & Omnichannel Ownership",
+    text: "Owning the end-to-end internal technology landscape — NetSuite ERP, WMS/OMS (Anchanto), POS, Shopify storefronts (Corkcicle 2.0 & Owala), CRM, Notion, AWS, and Google Workspace — including Midtrans payment activation and agency storefront audits.",
+  },
+  {
+    pillar: "Process Automation & Cross-System Integration",
+    text: "Streamlining data flows across Sales, Finance, and Supply Chain — driving automated multi-brand inventory synchronization, workflow automation, and NetSuite–Anchanto–Cloudflare integration to eliminate manual bottlenecks.",
+  },
+  {
+    pillar: "Data Infrastructure & Commercial BI",
+    text: "Turning operational data into actionable executive insights via BI Serial, Snowflake data warehousing, Airflow pipelines, and Looker/BI dashboards for real-time sales, inventory, and basket-size tracking.",
+  },
+  {
+    pillar: "Digital Assets, Security & IT Stewardship",
+    text: "Governing SERIAL's internal digital estate — enforcing SSO/2FA and least-privilege RBAC across platforms, endpoint/MDM hygiene, backup & incident continuity runbooks, lightweight ITIL service desk SLAs, and license/vendor spend consolidation.",
+  },
+  {
+    pillar: "Cross-Functional Leadership & Change Enablement",
+    text: "Serving as strategic liaison across Operations, Finance, Sales, and Warehouse via a centralized Priority Board — leading the Digital Operations team and external vendors, negotiating contracts, and driving SOP & tool adoption company-wide.",
+  },
+];
+
 const itBusinessPartnerAchievements = [
   "Elevated from IT Manager to IT Business Partner, reporting to COO — shifting focus from operations to strategic technology advisory across Bvlgari, Omega (Watch), and Wiggle Wiggle",
   "Partnered directly with brand principals and senior management to align IT investments with brand identity, customer experience standards, and global luxury retail requirements",
-  "Currently leading NetSuite ERP implementation — overseeing requirements, vendor coordination, and phased rollout across entities to modernise financial and operational processes",
+  "Led the NetSuite ERP implementation — overseeing requirements, vendor coordination, and phased rollout across entities to modernise financial and operational processes",
   "Developed and managed a cross-brand IT roadmap — prioritising ERP optimisation, CRM maturity, omnichannel integration, and customer engagement platforms",
   "Directed vendor strategy and contract governance for technology partners, ensuring accountability, cost value, and alignment with business growth objectives",
   "Exploring and identifying AI use cases across retail operations — including automation and data intelligence tools to support better decision-making and operational efficiency",
@@ -263,180 +283,336 @@ function TechBadge({ item }: { item: TechItem }) {
 }
 
 export default function ExperienceTimeline() {
-  return (
-    <div className="flex flex-col gap-12">
-      {/* Header */}
-      <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Animated background orbs */}
-        <motion.div
-          className="absolute -top-10 left-[8%] w-56 h-56 rounded-full bg-emerald-400 blur-3xl opacity-10 pointer-events-none -z-10"
-          animate={{ scale: [1, 1.15, 1], opacity: [0.08, 0.16, 0.08] }}
-          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <motion.div
-          className="absolute bottom-[-40px] right-[22%] w-64 h-64 rounded-full bg-amber-400 blur-3xl opacity-10 pointer-events-none -z-10"
-          animate={{ scale: [1, 1.2, 1], opacity: [0.06, 0.14, 0.06] }}
-          transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
-        />
+  const reduceMotion = useReducedMotion();
+  const journeyRef = useRef<HTMLDivElement>(null);
+  const [activeId, setActiveId] = useState<string>("serial");
+  const [pulseId, setPulseId] = useState<string | null>(null);
 
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-60px" }}
-          transition={{ duration: 0.55 }}
-          className="lg:col-span-7 flex flex-col gap-3"
-        >
-          <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-600 tracking-wider uppercase font-outfit">
+  const { scrollYProgress } = useScroll({
+    target: journeyRef,
+    offset: ["start 70%", "end 85%"],
+  });
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 140,
+    damping: 26,
+    restDelta: 0.001,
+  });
+
+  useEffect(() => {
+    const ids = timeline.map((t) => t.id);
+    const elements = ids
+      .map((id) => document.getElementById(`role-${id}`))
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          const id = visible[0].target.id.replace(/^role-/, "");
+          setActiveId(id);
+        }
+      },
+      { rootMargin: "-22% 0px -55% 0px", threshold: 0.05 }
+    );
+
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  const handleJumpToRole = (id: string) => {
+    setActiveId(id);
+    setPulseId(id);
+    const el = document.getElementById(`role-${id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    }
+    window.setTimeout(() => {
+      setPulseId((prev) => (prev === id ? null : prev));
+    }, 1400);
+  };
+
+  const activeIndex = Math.max(0, timeline.findIndex((t) => t.id === activeId));
+
+  return (
+    <div ref={journeyRef} className="flex flex-col gap-12">
+      {/* Career overview */}
+      <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
+        <div className="flex flex-col gap-4 lg:col-span-7">
+          <span className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+            <span aria-hidden="true" className="h-px w-8 bg-emerald-700" />
             Experience
-            <span className="inline-flex items-center gap-1">
-              <span className="h-px w-6 bg-emerald-400" />
-              <span className="w-1 h-1 rounded-full bg-emerald-500" />
-            </span>
           </span>
-          <h2 className="text-3xl md:text-5xl font-extrabold tracking-tight text-slate-900 font-outfit">
-            Career <span className="text-emerald-600">Journey</span>
+          <h2 className="font-outfit text-3xl font-semibold tracking-tight text-slate-900 md:text-5xl">
+            Career Journey
           </h2>
-          <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
+          <p className="max-w-xl text-sm leading-relaxed text-slate-600">
             9+ tahun membangun solusi teknologi, memimpin tim, dan mendorong transformasi digital di berbagai industri.
           </p>
-          <span className="h-1 w-10 rounded-full bg-emerald-500 mt-1" />
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, scale: 0.94 }}
-          whileInView={{ opacity: 1, scale: 1 }}
-          viewport={{ once: true, margin: "-60px" }}
-          transition={{ duration: 0.55, delay: 0.1 }}
-          className="lg:col-span-5"
-        >
-          <div className="relative h-40 md:h-52 rounded-2xl overflow-hidden bg-gradient-to-br from-[#022c1e] via-emerald-900 to-emerald-700 flex flex-col justify-between px-6 py-5">
-            {/* Decorative arcs */}
-            <svg className="absolute -right-10 -top-10 w-48 h-48 opacity-25" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="48" fill="none" stroke="#6ee7b7" strokeWidth="0.6" />
-              <circle cx="50" cy="50" r="36" fill="none" stroke="#6ee7b7" strokeWidth="0.5" opacity="0.6" />
-            </svg>
-
-            {/* City skyline silhouette */}
-            <svg className="absolute right-0 bottom-0 h-full w-40 opacity-40" viewBox="0 0 160 160" preserveAspectRatio="xMaxYMax slice">
-              {[
-                { x: 92, w: 20, h: 90 },
-                { x: 114, w: 16, h: 130 },
-                { x: 132, w: 22, h: 70 },
-                { x: 70, w: 18, h: 60 },
-              ].map((b) => (
-                <rect key={b.x} x={b.x} y={160 - b.h} width={b.w} height={b.h} fill="#34d399" opacity="0.5" />
-              ))}
-            </svg>
-
-            {/* Star badge */}
-            <div className="absolute top-4 right-4 w-8 h-8 rounded-lg border border-amber-400/40 bg-white/5 flex items-center justify-center z-10">
-              <Star size={14} className="text-amber-400" />
-            </div>
-
-            <div className="relative z-10 flex items-center gap-4">
-              <div className="w-16 h-16 shrink-0 rounded-full border border-emerald-300/30 bg-white/5 flex items-center justify-center">
-                <Briefcase size={26} className="text-emerald-200" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-emerald-300 font-outfit font-extrabold text-4xl leading-none">9+</span>
-                <span className="text-white font-outfit font-bold text-lg mt-1">Years of Impact</span>
-              </div>
-            </div>
-
-            <div className="relative z-10 flex flex-col gap-2">
-              <span className="h-px w-full bg-white/15" />
-              <span className="text-emerald-200 text-4xs uppercase tracking-widest font-bold">
-                Luxury Retail · Construction · F&B · Entertainment
-              </span>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 lg:col-span-5 lg:p-8">
+          <div className="flex items-center gap-5">
+            <span className="font-outfit text-5xl font-semibold leading-none tracking-tight text-slate-900">9+</span>
+            <div className="border-l border-slate-300 pl-5">
+              <h3 className="text-base font-semibold text-slate-800">Years of Impact</h3>
+              <p className="mt-1 text-xs text-slate-500">Technology &amp; business operations</p>
             </div>
           </div>
-        </motion.div>
+          <p className="mt-6 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-600">
+            Luxury Retail &middot; Construction &middot; F&amp;B &middot; Entertainment
+          </p>
+        </div>
       </div>
 
-      {/* Stats row */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-        {stats.map((stat, index) => {
-          const Icon = stat.icon;
-          const style = statAccent[stat.accent];
-          return (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 24, scale: 0.92 }}
-              whileInView={{ opacity: 1, y: 0, scale: 1 }}
-              viewport={{ once: true, margin: "-60px" }}
-              transition={{ duration: 0.5, delay: index * 0.08, ease: [0.21, 0.47, 0.32, 0.98] }}
-              whileHover={{
-                y: -6,
-                boxShadow: `0 20px 40px -12px rgba(${style.glow}, 0.35)`,
-                transition: { duration: 0.2, ease: "easeOut" },
-              }}
-              className="glass-card flex flex-col items-center gap-2 text-center !p-5"
-            >
-              <motion.div
-                initial={{ scale: 0, rotate: -120 }}
-                whileInView={{ scale: 1, rotate: 0 }}
-                viewport={{ once: true, margin: "-60px" }}
-                transition={{ delay: index * 0.08 + 0.15, type: "spring", stiffness: 260, damping: 14 }}
-                whileHover={{ scale: 1.15, rotate: 8, transition: { duration: 0.2 } }}
-                className={`p-2.5 rounded-full border ${style.iconBg} ${style.icon} ${style.border}`}
-              >
-                <Icon size={18} />
-              </motion.div>
-              <span className={`h-0.5 w-5 rounded-full ${style.line}`} />
-              <span className={`text-2xl font-extrabold font-outfit ${style.value}`}>
-                <CountUp value={stat.value} />
-              </span>
-              <span className="text-4xs text-slate-500 font-bold uppercase tracking-wide leading-snug">
-                {stat.label}
-              </span>
-            </motion.div>
-          );
-        })}
-      </div>
+      <ExperienceMetrics />
 
       {/* Timeline + Featured role cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Timeline rail */}
-        <div className="lg:col-span-3 relative">
-          <div className="absolute left-5 top-2 bottom-2 w-0.5 bg-slate-200 no-print" />
-          <div className="flex flex-col gap-8">
-            {timeline.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.id} className="relative flex items-start gap-4">
-                  <div
-                    className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                      item.current ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"
+        {/* Animated Career Journey Rail */}
+        <div className="lg:col-span-3 lg:sticky lg:top-28">
+          <div className="flex items-center justify-between mb-4 px-1 no-print">
+            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+              2009 → 2026 Path
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full tabular-nums">
+              {timeline.length - activeIndex} / {timeline.length}
+            </span>
+          </div>
+
+          <div className="relative">
+            {/* Base vertical track */}
+            <div className="absolute left-5 top-5 bottom-5 w-0.5 bg-slate-200 rounded-full no-print" />
+
+            {/* Scroll-linked animated emerald progress rail */}
+            <motion.div
+              aria-hidden="true"
+              className="absolute left-5 top-5 bottom-5 w-0.5 origin-top rounded-full bg-gradient-to-b from-emerald-500 via-emerald-600 to-teal-700 no-print"
+              style={{ scaleY: reduceMotion ? 1 : smoothProgress }}
+            />
+
+            {/* Subtle upward career energy pulse traveling 2009 -> Present */}
+            {!reduceMotion && (
+              <motion.div
+                aria-hidden="true"
+                className="absolute left-[18px] w-1.5 h-8 rounded-full bg-gradient-to-t from-transparent via-emerald-400 to-emerald-600 blur-[0.5px] pointer-events-none no-print"
+                initial={{ top: "92%", opacity: 0 }}
+                animate={{ top: ["92%", "4%"], opacity: [0, 0.85, 0.85, 0] }}
+                transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.4 }}
+              />
+            )}
+
+            <div className="flex flex-col gap-5">
+              {timeline.map((item, idx) => {
+                const Icon = item.icon;
+                const isActive = activeId === item.id;
+                const isPassed = idx <= activeIndex;
+
+                return (
+                  <motion.button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleJumpToRole(item.id)}
+                    initial={reduceMotion ? false : { opacity: 0, x: -12 }}
+                    whileInView={{ opacity: 1, x: 0 }}
+                    viewport={{ once: true, margin: "-20px" }}
+                    transition={{
+                      duration: reduceMotion ? 0 : 0.35,
+                      delay: reduceMotion ? 0 : idx * 0.04,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    whileHover={reduceMotion ? undefined : { x: 4 }}
+                    className={`group relative flex items-start gap-3.5 text-left rounded-xl p-1.5 -ml-1.5 transition-colors cursor-pointer ${
+                      isActive ? "bg-emerald-50/70" : "hover:bg-slate-50"
                     }`}
                   >
-                    <Icon size={16} />
-                  </div>
-                  <div className="flex flex-col pt-1.5">
-                    <span className="text-sm font-bold text-slate-900 leading-snug">{item.company}</span>
-                    <span className="text-xs font-semibold text-slate-500">{item.role}</span>
-                    <span
-                      className={`text-4xs font-bold uppercase tracking-wide mt-1.5 px-2 py-0.5 rounded-full w-fit ${
-                        item.current ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {item.period}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+                    {/* Milestone Node */}
+                    <div className="relative z-10 shrink-0 mt-0.5">
+                      {item.current && !reduceMotion && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -inset-1 rounded-full bg-emerald-400/35 animate-ping"
+                        />
+                      )}
+                      <motion.div
+                        animate={
+                          reduceMotion
+                            ? undefined
+                            : { scale: isActive ? 1.08 : 1 }
+                        }
+                        transition={{ type: "spring", stiffness: 320, damping: 22 }}
+                        className={`relative w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
+                          item.current
+                            ? "bg-emerald-600 text-white border-emerald-200 shadow-md shadow-emerald-600/25"
+                            : isActive
+                              ? "bg-emerald-700 text-white border-emerald-200 shadow-md shadow-emerald-700/20"
+                              : isPassed
+                                ? "bg-slate-900 text-emerald-300 border-emerald-500/40"
+                                : "bg-slate-800 text-slate-300 border-white group-hover:bg-emerald-700 group-hover:text-white"
+                        }`}
+                      >
+                        <Icon size={15} />
+                      </motion.div>
+                    </div>
+
+                    {/* Milestone Labels */}
+                    <div className="flex flex-col pt-0.5 min-w-0">
+                      <span
+                        className={`text-xs font-bold leading-snug transition-colors ${
+                          isActive
+                            ? "text-emerald-950"
+                            : "text-slate-900 group-hover:text-emerald-800"
+                        }`}
+                      >
+                        {item.company}
+                      </span>
+                      <span className="text-[11px] font-semibold text-slate-500 leading-snug">
+                        {item.role}
+                      </span>
+                      <span
+                        className={`text-4xs font-bold uppercase tracking-wide mt-1 px-2 py-0.5 rounded-full w-fit transition-colors ${
+                          item.current || isActive
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-100 text-slate-500 group-hover:bg-emerald-50 group-hover:text-emerald-700"
+                        }`}
+                      >
+                        {item.period}
+                      </span>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
         {/* Featured role cards */}
         <div className="lg:col-span-9 flex flex-col gap-6">
-          {/* Card 1 — IT Business Partner (current, highlighted) */}
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 overflow-hidden flex flex-col md:flex-row">
+          {/* Card 0 — Digital Operations Lead at SERIAL (current, highlighted) */}
+          <div
+            id="role-serial"
+            className={`scroll-mt-28 rounded-2xl border border-emerald-200 bg-emerald-50/40 overflow-hidden flex flex-col md:flex-row transition-shadow duration-500 ${
+              pulseId === "serial" ? "ring-2 ring-emerald-500/50 shadow-lg" : ""
+            }`}
+          >
             <div className="md:w-36 shrink-0 bg-emerald-700 text-white flex md:flex-col items-center justify-center gap-2 p-6 text-center">
+              <div className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center">
+                <ShoppingBag size={20} />
+              </div>
+              <span className="text-4xs font-bold uppercase tracking-wide">Current Role</span>
+            </div>
+
+            <div className="flex-1 p-6 flex flex-col gap-4 border-b md:border-b-0 md:border-r border-emerald-100">
+              <div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logos/serial.svg" alt="SERIAL" className="h-6 w-auto max-w-32.5 object-contain object-left mb-3" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-lg font-bold text-slate-900 font-outfit uppercase tracking-tight">
+                    Digital Operations Lead
+                  </h3>
+                  <span className="text-[10px] font-semibold text-emerald-800 bg-white border border-emerald-200 px-2 py-0.5 rounded-full">
+                    Internal Systems Product Manager
+                  </span>
+                </div>
+                <p className="text-xs font-bold text-slate-600 uppercase tracking-wide mt-0.5">
+                  PT Serial Cipta Berdikari (SERIAL)
+                </p>
+                <p className="text-4xs font-semibold text-slate-400 uppercase tracking-wide mt-0.5">
+                  Lifestyle Retail &amp; Exclusive Brand Distribution — Omnichannel Multi-Brand Operations
+                </p>
+                <span className="inline-block mt-2 text-4xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
+                  Nov 2026 – Present
+                </span>
+              </div>
+
+              {/* Executive Business-Scale Mandate */}
+              <div className="rounded-xl bg-white/90 border border-emerald-200/70 border-l-4 border-l-emerald-600 px-4 py-3">
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  Leading SERIAL&apos;s <strong className="text-slate-900">2026 Digital Transformation</strong> (Operations Technology Officer mandate) — modernizing and governing the company&apos;s entire internal technology ecosystem from ERP, OMS/WMS, POS, and e-commerce to data warehousing, BI analytics, security, and IT stewardship across Operations, Finance, Sales, and Warehouse.
+                </p>
+              </div>
+
+              {/* Business Scope & Strategic Responsibilities */}
+              <ul className="flex flex-col gap-2">
+                {serialAchievements.map((item) => (
+                  <li
+                    key={item.pillar}
+                    className="text-xs text-slate-600 relative pl-4 leading-relaxed before:content-[''] before:absolute before:left-0 before:top-[7px] before:w-1.5 before:h-1.5 before:rounded-full before:bg-emerald-500"
+                  >
+                    <strong className="text-slate-800">{item.pillar}:</strong> {item.text}
+                  </li>
+                ))}
+              </ul>
+
+              {/* Clear System & Business Scope Matrix */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                {serialScopeDomains.map((domain) => (
+                  <div
+                    key={domain.label}
+                    className="rounded-lg bg-white/85 border border-emerald-100 px-3 py-2 flex flex-col gap-0.5"
+                  >
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                      {domain.label}
+                    </span>
+                    <span className="text-[11px] font-medium text-slate-600">{domain.stack}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-2 pt-3 border-t border-emerald-100/80">
+                <span className="text-4xs font-bold text-slate-400 uppercase tracking-widest">Brands Managed</span>
+                <div className="flex flex-wrap items-center gap-6">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logos/corkcicle.svg" alt="Corkcicle" className="h-3.5 w-auto max-w-27.5 object-contain" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logos/owala.svg" alt="Owala" className="h-5 w-auto max-w-22.5 object-contain" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logos/baggu.svg" alt="BAGGU" className="h-4 w-auto max-w-20 object-contain" />
+                </div>
+              </div>
+            </div>
+
+            <div className="md:w-64 shrink-0 p-6 flex flex-col gap-4 justify-between">
+              <div className="flex flex-col gap-3">
+                <span className="text-4xs font-bold text-slate-400 uppercase tracking-widest">Core Scope</span>
+                <ul className="flex flex-col gap-2">
+                  {serialFocusAreas.map((area) => (
+                    <li key={area} className="flex items-start gap-2 text-xs font-medium text-slate-700 leading-snug">
+                      <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" />
+                      {area}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="flex flex-col gap-2 pt-3 border-t border-emerald-100/80">
+                <span className="text-4xs font-bold text-slate-400 uppercase tracking-widest">Business Scale</span>
+                <div className="flex flex-col gap-1.5 text-[11px] text-slate-600">
+                  <span className="font-semibold text-slate-800">Multi-Brand Omnichannel Retail</span>
+                  <span>Cross-Dept: Ops · Finance · Sales · Warehouse</span>
+                  <span>Governance: ITIL Intake · RBAC · Vendor SLA</span>
+                </div>
+                <span className="mt-1 text-4xs font-bold text-emerald-700 bg-white border border-emerald-200 px-2.5 py-1 rounded-full w-fit">
+                  Reporting to Director
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 1 — IT Business Partner (previous role) */}
+          <div
+            id="role-biz-partner"
+            className={`scroll-mt-28 rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col md:flex-row transition-shadow duration-500 ${
+              pulseId === "biz-partner" ? "ring-2 ring-emerald-500/50 shadow-lg" : ""
+            }`}
+          >
+            <div className="md:w-36 shrink-0 bg-slate-800 text-white flex md:flex-col items-center justify-center gap-2 p-6 text-center">
               <div className="w-11 h-11 rounded-full bg-white/15 flex items-center justify-center">
                 <Briefcase size={20} />
               </div>
-              <span className="text-4xs font-bold uppercase tracking-wide">Current Role</span>
+              <span className="text-4xs font-bold uppercase tracking-wide">Previous Role</span>
             </div>
 
             <div className="flex-1 p-6 flex flex-col gap-4 border-b md:border-b-0 md:border-r border-emerald-100">
@@ -451,7 +627,7 @@ export default function ExperienceTimeline() {
                   Luxury & Lifestyle Retail Group — Multi Brand & Multi Entity
                 </p>
                 <span className="inline-block mt-2 text-4xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
-                  Aug 2025 – Present
+                  Aug 2025 – Oct 2026
                 </span>
               </div>
               <ul className="flex flex-col gap-1.5">
@@ -494,7 +670,12 @@ export default function ExperienceTimeline() {
           </div>
 
           {/* Card 2 — IT Manager */}
-          <div className="glass-card !p-0 flex flex-col md:flex-row overflow-hidden">
+          <div
+            id="role-it-manager"
+            className={`scroll-mt-28 glass-card !p-0 flex flex-col md:flex-row overflow-hidden transition-shadow duration-500 ${
+              pulseId === "it-manager" ? "ring-2 ring-emerald-500/50 shadow-lg" : ""
+            }`}
+          >
             <div className="flex-1 p-6 flex flex-col gap-4 md:border-r border-slate-100">
               <div className="flex items-start gap-3">
                 <div className="p-2 rounded-lg bg-emerald-700 text-white shrink-0">
@@ -540,7 +721,12 @@ export default function ExperienceTimeline() {
           </div>
 
           {/* Card 3 — IT Assistant Manager */}
-          <div className="glass-card !p-0 flex flex-col md:flex-row overflow-hidden">
+          <div
+            id="role-it-asst-mra"
+            className={`scroll-mt-28 glass-card !p-0 flex flex-col md:flex-row overflow-hidden transition-shadow duration-500 ${
+              pulseId === "it-asst-mra" ? "ring-2 ring-emerald-500/50 shadow-lg" : ""
+            }`}
+          >
             <div className="flex-1 p-6 flex flex-col gap-4 md:border-r border-slate-100">
               <div className="flex items-start gap-3">
                 <div className="p-2 rounded-lg bg-emerald-700 text-white shrink-0">
@@ -590,7 +776,13 @@ export default function ExperienceTimeline() {
       {/* Earlier experience — condensed grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {earlierRoles.map((job) => (
-          <div key={job.id} className="glass-card flex flex-col gap-4 !p-6">
+          <div
+            key={job.id}
+            id={`role-${job.id}`}
+            className={`scroll-mt-28 glass-card flex flex-col gap-4 !p-6 transition-shadow duration-500 ${
+              pulseId === job.id ? "ring-2 ring-emerald-500/50 shadow-lg" : ""
+            }`}
+          >
             <div>
               {job.logo && (
                 // eslint-disable-next-line @next/next/no-img-element

@@ -1,104 +1,78 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
-  Building2,
-  Tag,
-  Workflow,
-  Users,
-  Target,
-  User,
-  Code2,
-  Server,
-  Headphones,
-  Monitor,
-  Eye,
-  EyeOff,
-  Lock,
-  type LucideIcon,
+  Building2, Workflow, Users, User, Eye, EyeOff, Lock, X,
 } from "lucide-react";
+import CountUp from "@/components/CountUp";
+import styles from "./org-chart.module.css";
+import { organizations, type OrgId, type OrgPerson } from "./org-chart-data";
 
 const REVEAL_PASSWORD = "124";
 
-interface OrgPerson {
-  name: string;
-  role: string;
-  icon: LucideIcon;
-  accent: "green" | "blue" | "amber" | "orange";
-  tags?: { label: string; highlight?: boolean }[];
-}
+const orgTabs: OrgId[] = ["serial", "mra"];
 
-const accentClasses: Record<OrgPerson["accent"], { border: string; iconBg: string; iconText: string }> = {
-  green: { border: "border-l-emerald-500", iconBg: "bg-emerald-50", iconText: "text-emerald-700" },
-  blue: { border: "border-l-blue-500", iconBg: "bg-blue-50", iconText: "text-blue-700" },
-  amber: { border: "border-l-amber-500", iconBg: "bg-amber-50", iconText: "text-amber-700" },
-  orange: { border: "border-l-orange-500", iconBg: "bg-orange-50", iconText: "text-orange-700" },
+const enter = {
+  hidden: { opacity: 0, y: 16 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.5 } },
 };
 
-const infoStats: { icon: LucideIcon; title: string; desc: string }[] = [
-  { icon: Tag, title: "Multi-Brand", desc: "Bvlgari, Omega, Wiggle Wiggle" },
-  { icon: Workflow, title: "Multi-Business Unit", desc: "Retail, Importer, Head Office" },
-  { icon: Users, title: "692+", desc: "Karyawan Lintas Perusahaan" },
-  { icon: Target, title: "Tujuan", desc: "Memberikan layanan IT yang andal, efisien, dan bernilai bagi bisnis" },
-];
-
-const legend: { color: string; label: string }[] = [
-  { color: "bg-emerald-400", label: "Programming & Development" },
-  { color: "bg-blue-400", label: "Infrastructure & Operations" },
-  { color: "bg-amber-400", label: "Penempatan Brand / Unit" },
-  { color: "bg-orange-400", label: "Asset & Helpdesk Support" },
-];
-
-function OrgNode({ person, revealed }: { person: OrgPerson; revealed: boolean }) {
+function OrgNode({ person, revealed, lead = false }: { person: OrgPerson; revealed: boolean; lead?: boolean }) {
   const Icon = person.icon;
-  const accent = accentClasses[person.accent];
+
   return (
-    <div className={`glass-card !p-3 border-l-4 ${accent.border} flex items-start gap-2.5 w-full`}>
-      <div className={`w-8 h-8 shrink-0 rounded-lg ${accent.iconBg} ${accent.iconText} flex items-center justify-center`}>
-        <Icon size={14} />
-      </div>
-      <div className="min-w-0">
-        <p className="text-sm font-bold text-slate-900 leading-tight">
-          {revealed ? person.name : <span className="blur-[6px] select-none">{person.name}</span>}
+    <motion.div variants={enter} className={styles.node + (lead ? " " + styles.leadNode : "")}>
+      <span className={styles.personIcon} aria-hidden="true"><Icon size={18} strokeWidth={1.6} /></span>
+      <div className={styles.personInfo}>
+        <p className={styles.personName}>
+          {revealed ? person.name : (
+            <><span className={styles.maskedName} aria-hidden="true" /><span className="sr-only">Nama disembunyikan</span></>
+          )}
         </p>
-        <p className="text-4xs font-bold text-slate-500 uppercase tracking-wide mt-0.5">{person.role}</p>
+        <p className={styles.personRole}>{person.role}</p>
         {person.tags && (
-          <div className="flex flex-wrap gap-1 mt-1.5">
-            {person.tags.map((t) => (
-              <span
-                key={t.label}
-                className={`text-5xs font-bold px-1.5 py-0.5 rounded ${
-                  t.highlight ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-500"
-                }`}
-              >
-                {t.label}
-              </span>
-            ))}
-          </div>
+          <ul className={styles.tags} aria-label="Lingkup peran">
+            {person.tags.map((tag) => <li key={tag}>{tag}</li>)}
+          </ul>
         )}
       </div>
-    </div>
+      {person.grade !== undefined && <span className={styles.grade}>Grade {person.grade}</span>}
+    </motion.div>
   );
 }
 
-function Connector({ heightClass = "h-8" }: { heightClass?: string }) {
-  return <div className={`w-px ${heightClass} bg-slate-300`} />;
-}
-
 export default function OrgChart() {
+  const reduceMotion = useReducedMotion();
+  const [activeOrg, setActiveOrg] = useState<OrgId>("serial");
+  const organization = organizations[activeOrg];
+  const tabRefs = useRef<Partial<Record<OrgId, HTMLButtonElement | null>>>({});
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, id: OrgId) => {
+    const index = orgTabs.indexOf(id);
+    let nextIndex: number;
+    switch (event.key) {
+      case "ArrowRight": nextIndex = (index + 1) % orgTabs.length; break;
+      case "ArrowLeft": nextIndex = (index + orgTabs.length - 1) % orgTabs.length; break;
+      case "Home": nextIndex = 0; break;
+      case "End": nextIndex = orgTabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    const nextOrg = orgTabs[nextIndex];
+    setActiveOrg(nextOrg);
+    tabRefs.current[nextOrg]?.focus();
+  };
   const [revealed, setRevealed] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  const handleToggle = () => {
-    if (revealed) {
-      setRevealed(false);
-    } else {
-      setShowPrompt(true);
-    }
-  };
+  useEffect(() => {
+    if (showPrompt) dialogRef.current?.showModal();
+    else dialogRef.current?.close();
+  }, [showPrompt]);
 
   const closePrompt = () => {
     setShowPrompt(false);
@@ -106,300 +80,176 @@ export default function OrgChart() {
     setError(false);
   };
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
     if (password === REVEAL_PASSWORD) {
       setRevealed(true);
       closePrompt();
-    } else {
-      setError(true);
-    }
+    } else setError(true);
   };
 
   return (
-    <div className="rounded-2xl border-2 border-emerald-900/90 p-6 md:p-10 flex flex-col gap-10 bg-white">
-      {/* Header */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span className="text-xs font-bold text-amber-600 tracking-widest uppercase">Struktur Organisasi</span>
-            <button
-              type="button"
-              onClick={handleToggle}
-              className={`no-print inline-flex items-center gap-1.5 text-4xs font-bold uppercase tracking-wide px-3 py-1.5 rounded-full border transition-colors cursor-pointer ${
-                revealed
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-                  : "bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100"
-              }`}
-            >
-              {revealed ? <Eye size={12} /> : <EyeOff size={12} />}
-              {revealed ? "Nama Tim Terlihat" : "Tampilkan Nama Tim"}
-            </button>
-          </div>
-          <h2 className="text-2xl md:text-4xl font-extrabold tracking-tight text-slate-900 font-outfit">
-            PT Mugi Rekso Abadi
-          </h2>
-          <p className="text-sm font-bold text-amber-600 tracking-wide uppercase">Holding MRA Group</p>
-          <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
-            Pembagian fungsi dan tanggung jawab tim IT untuk mendukung multi-brand dan multi-business unit secara efektif, terstruktur, dan berkelanjutan.
-          </p>
+    <section className={styles.section} aria-labelledby="org-chart-title">
+        <div className={styles.toolbar}>
+          <span className={styles.eyebrow}><span aria-hidden="true" />Struktur Organisasi</span>
+          <button
+            type="button"
+            onClick={() => revealed ? setRevealed(false) : setShowPrompt(true)}
+            className={styles.revealButton + " no-print"}
+            aria-pressed={revealed}
+          >
+            {revealed ? <Eye size={15} /> : <EyeOff size={15} />}
+            {revealed ? "Sembunyikan Nama Tim" : "Tampilkan Nama Tim"}
+          </button>
         </div>
-
-        <div className="lg:col-span-5">
-          <div className="glass-card flex flex-col gap-5">
-            <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-              <div className="w-11 h-11 rounded-full border-2 border-emerald-600 text-emerald-700 flex items-center justify-center shrink-0">
-                <Building2 size={18} />
-              </div>
-              <div>
-                <p className="text-sm font-bold text-slate-900">PT Mugi Rekso Abadi</p>
-                <p className="text-xs italic text-emerald-700 font-semibold">IT Division Structure</p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              {infoStats.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div key={item.title} className="flex flex-col gap-2">
-                    <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
-                      <Icon size={15} />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-900 leading-tight">{item.title}</p>
-                      <p className="text-5xs text-slate-500 leading-snug mt-0.5">{item.desc}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+      <div className={styles.tabs} role="tablist" aria-label="Pilih perusahaan">
+        {orgTabs.map((id) => (
+          <button
+            key={id}
+            ref={(element) => { tabRefs.current[id] = element; }}
+            id={"org-tab-" + id}
+            type="button"
+            role="tab"
+            aria-selected={activeOrg === id}
+            aria-controls="org-chart-panel"
+            tabIndex={activeOrg === id ? 0 : -1}
+            onClick={() => setActiveOrg(id)}
+            onKeyDown={(event) => handleTabKeyDown(event, id)}
+            className={styles.tab}
+          >
+            {activeOrg === id && <motion.span className={styles.tabIndicator} layoutId="org-active-tab" transition={{ duration: reduceMotion ? 0 : 0.2 }} />}
+            <span>{organizations[id].tab}</span>
+            <span className={styles.tabPeriod}>{organizations[id].period}</span>
+          </button>
+        ))}
       </div>
-
-      {/* Org tree */}
-      <div className="flex flex-col items-center overflow-x-auto">
-        {/* Root */}
-        <div className="bg-emerald-800 text-white rounded-xl px-6 py-4 flex items-center gap-3 shadow-md">
-          <div className="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-            <User size={18} />
-          </div>
+      <div key={activeOrg} role="tabpanel" id="org-chart-panel" aria-labelledby={"org-tab-" + activeOrg} tabIndex={0} className={styles.tabPanel}>
+      <header>
+        <div className={styles.intro}>
           <div>
-            <p className="text-sm font-bold text-white">Aris Setiyono</p>
-            <p className="text-4xs font-bold text-amber-400 uppercase tracking-widest mt-0.5">Group IT Business Partner</p>
+            <span className={styles.companyLabel}>{organization.label}</span>
+            <h2 id="org-chart-title">{organization.company}</h2>
+            <p className={styles.description}>{organization.description}</p>
           </div>
-        </div>
-
-        <Connector />
-
-        {/* Level 2 connector bar (2 branches) */}
-        <div className="relative w-full min-w-[760px] h-px">
-          <div className="absolute top-0 h-px bg-slate-300" style={{ left: "25%", right: "25%" }} />
-        </div>
-
-        <div className="grid grid-cols-2 w-full min-w-[760px] gap-x-6">
-          {/* Umar branch */}
-          <div className="flex flex-col items-center gap-0">
-            <Connector />
-            <div className="w-full max-w-xs">
-              <OrgNode person={{ name: "Umar Khatab", role: "Chief Programmer · Grade 5", icon: Code2, accent: "green" }} revealed={revealed} />
-            </div>
-            <Connector />
-            <div className="w-full max-w-xs">
-              <OrgNode
-                person={{
-                  name: "Kustia Herawan",
-                  role: "Sr. Programmer · Grade 4",
-                  icon: Code2,
-                  accent: "green",
-                  tags: [{ label: "MRA Digital" }],
-                }}
-                revealed={revealed}
-              />
-            </div>
-          </div>
-
-          {/* Irwan branch */}
-          <div className="flex flex-col items-center gap-0">
-            <Connector />
-            <div className="w-full max-w-xs">
-              <OrgNode person={{ name: "Irwan Yuniar", role: "IT Infrastructure · Grade 5", icon: Server, accent: "blue" }} revealed={revealed} />
-            </div>
-            <Connector />
-
-            {/* 3-way connector for Irwan's team */}
-            <div className="relative w-full h-px">
-              <div className="absolute top-0 h-px bg-slate-300" style={{ left: "16.6%", right: "16.6%" }} />
-            </div>
-            <div className="grid grid-cols-3 gap-3 w-full">
-              <div className="flex flex-col items-center gap-0">
-                <Connector />
-                <OrgNode
-                  person={{
-                    name: "Firmansyah",
-                    role: "IT Staff Support · Grade 2",
-                    icon: Headphones,
-                    accent: "amber",
-                    tags: [{ label: "Omega" }, { label: "Chronologie", highlight: true }],
-                  }}
-                  revealed={revealed}
-                />
-              </div>
-              <div className="flex flex-col items-center gap-0">
-                <Connector />
-                <OrgNode
-                  person={{
-                    name: "Diki Permana",
-                    role: "IT Staff · Grade 3",
-                    icon: Monitor,
-                    accent: "amber",
-                    tags: [{ label: "Jamba" }, { label: "Häagen-Dazs" }],
-                  }}
-                  revealed={revealed}
-                />
-              </div>
-              <div className="flex flex-col items-center gap-0">
-                <Connector />
-                <OrgNode
-                  person={{
-                    name: "Dino Suryadi",
-                    role: "Sr. IT Staff · Grade 4",
-                    icon: User,
-                    accent: "orange",
-                    tags: [{ label: "PMD" }, { label: "BMD" }, { label: "MRA" }],
-                  }}
-                  revealed={revealed}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom stats bar */}
-      <div className="bg-emerald-900 rounded-2xl p-6 md:p-8 flex flex-col gap-6 text-white">
-        {/* Row 1: Model + the three headline numbers */}
-        <div className="flex flex-col sm:flex-row gap-6 sm:gap-0 sm:divide-x sm:divide-white/15">
-          <div className="flex items-start gap-3 sm:pr-6">
-            <div className="w-10 h-10 rounded-full border border-white/30 flex items-center justify-center shrink-0">
-              <Users size={16} />
-            </div>
+          <aside className={styles.scope} aria-label="Lingkup layanan">
+            <Building2 size={20} strokeWidth={1.5} aria-hidden="true" />
             <div>
-              <p className="text-xs font-bold text-amber-400 uppercase tracking-wide whitespace-nowrap">Model</p>
-              <p className="text-sm font-bold text-white uppercase mt-0.5 whitespace-nowrap">Shared Service</p>
-              <p className="text-xs text-white/80 leading-relaxed mt-1.5 max-w-[240px]">
-                IT Division melayani seluruh unit bisnis dengan model Shared Service untuk efisiensi dan konsistensi.
-              </p>
+              <span className={styles.scopeTitle}>{organization.scopeTitle}</span>
+              <p>{organization.scopeDescription}</p>
+              <span className={styles.brands}>{organization.brands}</span>
             </div>
-          </div>
+          </aside>
+        </div>
+      </header>
 
-          <div className="sm:px-8">
-            <p className="text-2xl font-extrabold text-amber-400 font-outfit">7</p>
-            <p className="text-xs font-bold text-white uppercase tracking-wide mt-1 whitespace-nowrap">Personil IT</p>
-            <p className="text-xs text-white/70 mt-0.5 whitespace-nowrap">Tim inti IT Division</p>
-          </div>
-
-          <div className="sm:px-8">
-            <p className="text-2xl font-extrabold text-amber-400 font-outfit">19</p>
-            <p className="text-xs font-bold text-white uppercase tracking-wide mt-1 whitespace-nowrap">Perusahaan</p>
-            <p className="text-xs text-white/70 mt-0.5 whitespace-nowrap">Dalam naungan MRA Group</p>
-          </div>
-
-          <div className="sm:pl-8">
-            <p className="text-2xl font-extrabold text-amber-400 font-outfit">692</p>
-            <p className="text-xs font-bold text-white uppercase tracking-wide mt-1 whitespace-nowrap">Karyawan</p>
-            <p className="text-xs text-white/70 mt-0.5 whitespace-nowrap">Lintas perusahaan dan unit bisnis</p>
-          </div>
+      <motion.div
+        className={styles.canvas}
+        initial={reduceMotion ? false : "hidden"}
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.12 }}
+        variants={{ visible: { transition: { staggerChildren: 0.09 } } }}
+      >
+        <div className={styles.canvasToolbar}>
+          <span><Workflow size={15} aria-hidden="true" /> {organization.division} <span className={styles.toolbarDivider}>/</span> Reporting Structure</span>
+          <span className={styles.teamCount}><Users size={14} aria-hidden="true" /> {organization.count}</span>
         </div>
 
-        <div className="h-px bg-white/15" />
+        <div className={styles.tree}>
+          <motion.div variants={enter} className={styles.root}>
+            <span className={styles.rootIcon} aria-hidden="true"><User size={22} strokeWidth={1.5} /></span>
+            <div>
+              <span className={styles.rootEyebrow}>Leadership</span>
+              <h3>Aris Setiyono</h3>
+              <p>{organization.rootRole}</p>
+            </div>
+          </motion.div>
 
-        {/* Row 2: Multi-Brand + legend */}
-        <div className="flex flex-col sm:flex-row gap-6 sm:gap-0 sm:divide-x sm:divide-white/15">
-          <div className="sm:pr-8">
-            <p className="text-sm font-extrabold text-white font-outfit whitespace-nowrap">Multi-Brand</p>
-            <p className="text-xs text-white/70 mt-1 leading-relaxed max-w-[260px]">
-              Mendukung operasional IT untuk berbagai brand premium & lifestyle
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-x-8 gap-y-2 sm:pl-8 sm:ml-auto">
-            {legend.map((item) => (
-              <div key={item.label} className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-white/90 whitespace-nowrap">
-                <span className={`w-2 h-2 rounded-full shrink-0 ${item.color}`} />
-                {item.label}
-              </div>
-            ))}
+          <div className={styles.departments + (activeOrg === "serial" ? " " + styles.withPartner : "")}>
+            {organization.departments.map((department) => {
+              const Icon = department.icon;
+              return (
+                <section key={department.id} className={styles.department + (department.external ? " " + styles.externalDepartment : "")} aria-labelledby={"org-" + department.id}>
+                  <motion.div variants={enter} className={styles.departmentHeader}>
+                    <span className={styles.departmentIcon}><Icon size={17} aria-hidden="true" /></span>
+                    <div>
+                      <h4 id={"org-" + department.id}>{department.title}</h4>
+                      <p>{department.subtitle}</p>
+                    </div>
+                    <span className={styles.departmentCount}>{department.team.length + 1}</span>
+                  </motion.div>
+                  <OrgNode person={department.lead} revealed={revealed} lead />
+                  {department.team.length > 0 && <ul className={styles.reports} aria-label={"Tim di bawah " + department.lead.role}>
+                    {department.team.map((person) => (
+                      <li key={person.name}><OrgNode person={person} revealed={revealed} /></li>
+                    ))}
+                  </ul>}
+                </section>
+              );
+            })}
           </div>
         </div>
+        <div className={styles.canvasFooter}>
+          <span><span className={styles.lineSample} aria-hidden="true" /> Garis pelaporan langsung</span>
+          {activeOrg === "serial"
+            ? <span><span className={styles.dashedSample} aria-hidden="true" /> Koordinasi vendor eksternal</span>
+            : <span>Tag menunjukkan penempatan brand / unit</span>}
+        </div>
+      </motion.div>
+
+      <div className={styles.serviceBar}>
+        <div className={styles.serviceIntro}>
+          <span className={styles.serviceIcon}><Workflow size={19} aria-hidden="true" /></span>
+          <span className={styles.serviceEyebrow}>Operating Model</span>
+          <h3>{organization.model}</h3>
+          <p>{organization.modelDescription}</p>
+        </div>
+        <dl className={styles.serviceStats}>
+          {organization.stats.map((stat) => (
+            <div key={stat.label}>
+              <dt>{stat.label}</dt>
+              <dd>
+                <span className="sr-only">{stat.value}</span>
+                <span className={styles.counter} aria-hidden="true">{reduceMotion ? stat.value : <CountUp value={stat.value} />}</span>
+                <span className={styles.printValue} aria-hidden="true">{stat.value}</span>
+              </dd>
+              <dd className={styles.statDetail}>{stat.detail}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
 
-      {/* Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-6 border-t border-slate-100 text-4xs font-semibold text-slate-400 uppercase tracking-wide">
-        <div className="flex items-center gap-2">
-          <Building2 size={14} className="text-emerald-700" />
-          IT Division · PT Mugi Rekso Abadi (Holding MRA Group)
-        </div>
-        <div className="text-amber-600">Struktur Organisasi</div>
+      <footer className={styles.footer}>
+        <span><Building2 size={14} aria-hidden="true" /> {organization.division} · {organization.tab}</span>
+        <span>{organization.footer}</span>
+      </footer>
       </div>
 
-      {/* Password prompt to reveal team names */}
-      <AnimatePresence>
-        {showPrompt && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-md no-print">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 300, damping: 25 }}
-              className="bg-white rounded-2xl w-full max-w-sm shadow-2xl border border-slate-100 p-6 flex flex-col gap-4"
-            >
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-full bg-amber-50 text-amber-700 border border-amber-500/20 shrink-0">
-                  <Lock size={16} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Masukkan Password</h3>
-                  <p className="text-4xs text-slate-500 mt-0.5">Untuk menampilkan nama tim IT</p>
-                </div>
-              </div>
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setError(false);
-                  }}
-                  autoFocus
-                  placeholder="Password"
-                  className={`w-full px-3 py-2.5 rounded-lg border text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 ${
-                    error ? "border-rose-400" : "border-slate-200"
-                  }`}
-                />
-                {error && (
-                  <p className="text-4xs font-semibold text-rose-600">Password salah, coba lagi.</p>
-                )}
-                <div className="flex gap-2 mt-1">
-                  <button
-                    type="button"
-                    onClick={closePrompt}
-                    className="flex-1 px-4 py-2.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className="flex-1 px-4 py-2.5 rounded-lg text-xs font-semibold bg-[#023c26] text-white hover:bg-emerald-950 transition-colors cursor-pointer"
-                  >
-                    Buka
-                  </button>
-                </div>
-              </form>
-            </motion.div>
+      <dialog ref={dialogRef} className={styles.dialog + " no-print"} aria-labelledby="org-dialog-title" onCancel={closePrompt} onClose={closePrompt}>
+        <div className={styles.dialogHeader}>
+          <span className={styles.dialogIcon}><Lock size={20} aria-hidden="true" /></span>
+          <button type="button" onClick={closePrompt} className={styles.closeButton} aria-label="Tutup"><X size={18} /></button>
+        </div>
+        <h3 id="org-dialog-title">Tampilkan nama tim</h3>
+        <p>Masukkan password untuk melihat nama anggota tim IT.</p>
+        <form onSubmit={handleSubmit}>
+          <label htmlFor="org-team-password">Password</label>
+          <input
+            id="org-team-password"
+            type="password"
+            value={password}
+            onChange={(event) => { setPassword(event.target.value); setError(false); }}
+            autoFocus
+            autoComplete="off"
+            aria-invalid={error}
+            aria-describedby={error ? "org-password-error" : undefined}
+          />
+          {error && <p id="org-password-error" className={styles.error} role="alert">Password salah, coba lagi.</p>}
+          <div className={styles.dialogActions}>
+            <button type="button" onClick={closePrompt}>Batal</button>
+            <button type="submit">Tampilkan Nama</button>
           </div>
-        )}
-      </AnimatePresence>
-    </div>
+        </form>
+      </dialog>
+    </section>
   );
 }
